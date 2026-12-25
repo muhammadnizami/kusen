@@ -1,18 +1,25 @@
 #!/usr/bin/env python3
 """Checks what a repository would publish.
 
-It reads every version of every file and every commit message, because a secret
-that was deleted later is still in the history. It blocks secrets, personal
-details, Microsoft files, programs, fonts and archives. It never prints what it
-found, because the log of a public repository is public too.
+It reads every version of every file, every commit message and every tag, because
+a secret that was deleted later is still in the history. It blocks secrets,
+personal details, Microsoft files, programs, fonts and archives. It never prints
+what it found, because the log of a public repository is public too.
 
 It knows the usual shapes of secrets, not every possible one.
 
-Usage: guard.py [--repo FOLDER]                 the staged files and all of the history
-       guard.py [--repo FOLDER] --push REMOTE   only what a push adds, for the pre-push hook
+Usage: guard.py [--repo FOLDER]          the staged files and the history of this branch
+       guard.py [--repo FOLDER] --push   everything a push publishes, for the pre-push hook
 Exit code 0 = clean, 1 = findings.
+
+Each finding ends in a code. If a finding is harmless, put its code and the
+reason into guard-accepted.json in that repository: {"0123456789ab": "reason"}
+
+Specification: FSD 003 in kusen-docs.
 """
 import argparse
+import hashlib
+import json
 import pathlib
 import re
 import subprocess
@@ -26,167 +33,208 @@ BLOCKED_TYPES = {
     ".iso", ".wim", ".esd", ".img", ".vhd", ".vhdx", ".vmdk", ".qcow2",
 }
 SIGNATURES = {
-    b"MZ": "a Windows program", b"\x7fELF": "a Linux program",
-    b"PK\x03\x04": "an archive", b"7z\xbc\xaf\x27\x1c": "an archive", b"Rar!": "an archive",
-    b"\x1f\x8b": "an archive", b"\xfd7zXZ": "an archive", b"BZh": "an archive",
-    b"\x28\xb5\x2f\xfd": "an archive", b"MSCF": "an archive",
-    b"\x00\x01\x00\x00": "a font", b"OTTO": "a font", b"ttcf": "a font",
-    b"wOFF": "a font", b"wOF2": "a font",
+    b"MZ": "is a Windows program", b"\x7fELF": "is a Linux program",
+    b"PK\x03\x04": "is an archive", b"7z\xbc\xaf\x27\x1c": "is an archive", b"Rar!": "is an archive",
+    b"\x1f\x8b": "is an archive", b"\xfd7zXZ": "is an archive", b"BZh": "is an archive",
+    b"\x28\xb5\x2f\xfd": "is an archive", b"MSCF": "is an archive",
+    b"\x00\x01\x00\x00": "is a font", b"OTTO": "is a font", b"ttcf": "is a font",
+    b"wOFF": "is a font", b"wOF2": "is a font",
 }
-VENDOR = "Microsoft Corporation"
+VENDOR = b"Microsoft Corporation"
+# Characters that no text file contains. Terminal logs do contain 07, 08 and 1b.
+NOT_TEXT = re.compile(rb"[\x01-\x06\x0e-\x1a\x1c-\x1f]")
+COLOUR = re.compile(r"\x1b\[[0-9;?]{0,20}[A-Za-z]")  # its last letter would hide the start of a token
 
 ALLOWED_ADDRESSES = re.compile(
     r"(@users\.noreply\.github\.com|^noreply@(github|anthropic)\.com"
-    r"|@example\.(com|org|net))$", re.I)
+    r"|@example\.(com|org|net)|^git@(github|gitlab)\.com)$", re.I)
 # Bounded repeats: an unbounded pattern takes hours on one very long line.
-# Names such as getty@tty1.service are systemd units, not addresses.
-ADDRESS = re.compile(r"[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.){1,8}"
+# getty@tty1.service is a systemd unit and icon@2x.png a picture, not an address.
+ADDRESS = re.compile(r"[A-Za-z0-9._%+-]{1,64}@(?!\d{1,2}x\.)(?:[A-Za-z0-9-]{1,63}\.){1,8}"
                      r"(?!(?:service|socket|timer|target|mount)\b)[A-Za-z]{2,24}")
-USER_FOLDER = re.compile(r"(?:[A-Za-z]:|/[a-z])[\\/]{1,4}Users[\\/]{1,4}([\w.-]{1,64})"
+USER_FOLDER = re.compile(r"(?:[A-Za-z]:|/[a-z])[\\/]{1,4}[Uu]sers[\\/]{1,4}([\w.-]{1,64})"
                          r"|(?:^|[\s\"'`=(:])/home/([\w.-]{1,64})")
-SHARED_FOLDERS = {"public", "default", "user", "username", "name", "you", "runner", "runneradmin"}
-SECRET_WORD = r"(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key)"
+SHARED_FOLDERS = {"all", "public", "default", "user", "username", "name", "you", "runner", "runneradmin"}
+SECRET_WORD = r"(?:password|passwd|pwd|secret|(?<!publickey)token|api[_-]?key|access[_-]?key)"
 SECRETS = {
     "private key": r"-----BEGIN [A-Z ]{0,40}PRIVATE KEY",
     "GitHub token": r"\b(gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})",
-    "Anthropic key": r"\bsk-ant-[A-Za-z0-9_-]{20,}",
+    "GitLab or npm token": r"\b(glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{36})",
+    "Anthropic or OpenAI key": r"\bsk-[A-Za-z0-9_-]{20,}",
     "AWS key": r"\bAKIA[0-9A-Z]{16}\b",
     "Slack token": r"\bxox[abprs]-[A-Za-z0-9-]{10,}",
     "Google key": r"\bAIza[A-Za-z0-9_-]{35}",
     "session token": r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.",
     "password in a web address": r"://[^\s/:@]{1,64}:[^\s/:@$<{]{4,}@",
-    "password in quotes": r"(?i)" + SECRET_WORD + r"[\"']?\s*(?::|=)\s*[\"'][^\"'\s<>{}$%]{8,}[\"']",
+    "password in quotes": r"(?i)" + SECRET_WORD
+                          + r"[\"']?\s*(?::|=)\s*[\"'](?!your[_-])[^\"'\s<>{}$%]{8,}[\"']",
     # Without quotes it could be a variable, so it must fill the line and contain a digit.
     "password": r"(?i)^[\s\w.:$-]*" + SECRET_WORD
-                + r"\s*(?::|=)\s*(?=[^\s]*\d)[^\s\"'`#,;()\[\]{}<>$%]{8,}\s*$",
+                + r"\s*(?::|=)\s*(?!0x)(?=\S*\d)[^\s\"'`#,;()\[\]{}<>$%]{8,}\s*(?:;.*|(?:#|//).*)?$",
 }
 SECRETS = {name: re.compile(pattern) for name, pattern in SECRETS.items()}
 
 
-def git(repo, *args, stdin=None):
-    return subprocess.run(["git", "-C", str(repo), *args], check=True, input=stdin,
-                          stdout=subprocess.PIPE).stdout
+def finding(place, problem, content):
+    """The code depends on the content and not on its place, so it survives other edits."""
+    code = hashlib.sha256((problem + "\n" + content).encode("utf-8", "replace")).hexdigest()[:12]
+    return "%s%s [%s]" % (place, problem, code)
 
 
 def check_text(text):
-    """Returns the problems found in a text."""
+    """Returns the findings in a text."""
     found = []
-    for number, line in enumerate(text.splitlines(), 1):
-        for kind, pattern in SECRETS.items():
-            if pattern.search(line):
-                found.append("line %d: looks like a %s" % (number, kind))
-        for address in ADDRESS.findall(line) if "@" in line else ():
-            if not ALLOWED_ADDRESSES.search(address):
-                found.append("line %d: contains an email address" % number)
-        for names in USER_FOLDER.findall(line):
-            if "".join(names).lower() not in SHARED_FOLDERS:
-                found.append("line %d: contains the name of someone's user folder" % number)
+    for number, line in enumerate(COLOUR.sub(" ", text).splitlines(), 1):
+        problems = ["looks like a " + kind for kind, pattern in SECRETS.items() if pattern.search(line)]
+        if "@" in line and any(not ALLOWED_ADDRESSES.search(a) for a in ADDRESS.findall(line)):
+            problems.append("contains an email address")
+        if any("".join(names).lower() not in SHARED_FOLDERS for names in USER_FOLDER.findall(line)):
+            problems.append("contains the name of someone's user folder")
+        found += [finding("line %d: " % number, problem, line.strip()) for problem in problems]
     return found
 
 
 def check_file(name, data):
-    """Returns the problems found in one version of a file."""
-    found = []
+    """Returns the findings in one version of a file."""
+    problems = []
     if pathlib.PurePosixPath(name).suffix.lower() in BLOCKED_TYPES:
-        found.append("file type is not allowed in the repository")
-    found += ["is " + kind for start, kind in SIGNATURES.items() if data.startswith(start)]
+        problems.append("file type is not allowed in the repository")
     if len(data) > MAX_BYTES:
-        return found + ["larger than 2 MB"]
-    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):  # PowerShell writes text like this
-        return found + check_text(data.decode("utf-16", "replace"))
+        problems.append("larger than 2 MB")
     # Without the zero bytes, UTF-16 text reads like normal text.
     dense = data.replace(b"\0", b"")
-    if len(dense) < len(data) and re.search(rb"[\x01-\x08\x0e-\x1f]", dense):
-        if VENDOR.encode() in dense:
-            found.append("binary file made by Microsoft")
-        return found
-    return found + check_text(dense.decode("utf-8", "replace"))
+    has_mark = data[:2] in (b"\xff\xfe", b"\xfe\xff")  # PowerShell writes UTF-16 with a mark
+    binary = not has_mark and NOT_TEXT.search(dense) is not None
+    if binary or b"\0" in data:
+        problems += [kind for start, kind in SIGNATURES.items() if data.startswith(start)]
+        if VENDOR in dense and binary:
+            problems.append("binary file made by Microsoft")
+    text = (data if has_mark else dense)[:MAX_BYTES].decode("utf-16" if has_mark else "utf-8", "replace")
+    if binary:
+        problems += ["contains a " + kind for kind, pattern in SECRETS.items()
+                     if "password" not in kind and pattern.search(text)]
+    whole = hashlib.sha256(data).hexdigest()
+    return ([finding("", problem, whole) for problem in problems]
+            + ["file name, " + p for p in check_text(name)] + ([] if binary else check_text(text)))
 
 
 def check_commits(log):
-    """log: records of 'hash, newline, addresses, newline, message', each ending in a zero."""
+    """log: records of 'hash, two addresses, two names, message', each on its own line, ending in a zero."""
     found = []
     for record in log.split("\0"):
         if record.strip():
-            commit, addresses, message = (record.lstrip("\n") + "\n\n").split("\n", 2)
-            if any(not ALLOWED_ADDRESSES.search(a) for a in addresses.split()):
-                found.append("commit %s: author or committer uses a personal email address" % commit)
-            found += ["commit %s: message, %s" % (commit, p) for p in check_text(message)]
+            commit, author, committer, *names, message = (record.lstrip("\n") + "\n" * 5).split("\n", 5)
+            place = "commit %s: " % commit[:9]
+            if any(not ALLOWED_ADDRESSES.search(address) for address in (author, committer)):
+                found.append(finding(place, "author or committer uses a personal email address", commit))
+            found += [place + "author or committer name, " + p for p in check_text("\n".join(names))]
+            found += [place + "message, " + p for p in check_text(message)]
     return found
 
 
-def staged_files(repo):
-    """Returns (file name, object) for the files as they are staged now."""
-    entries = git(repo, "ls-files", "--stage", "-z").decode("utf-8", "replace").split("\0")
-    pairs = (entry.split("\t", 1) for entry in entries if entry)
-    return {(name, about.split()[1]) for about, name in pairs if not about.startswith("160000")}
+class Repository:
+    def __init__(self, folder):
+        self.folder = pathlib.Path(folder)
 
+    def git(self, *args, stdin=None):
+        return subprocess.run(["git", "-C", str(self.folder), *args], check=True, input=stdin,
+                              stdout=subprocess.PIPE).stdout
 
-def changed_files(repo, commits):
-    """Returns (file name, object) for every version of a file that these commits add."""
-    raw = git(repo, "diff-tree", "--stdin", "-r", "-m", "--root", "--no-renames", "--no-commit-id",
-              "--no-abbrev", "-z", stdin=commits).decode("utf-8", "replace").split("\0")
-    files = set()
-    for about, name in zip(raw[::2], raw[1::2]):
-        _, mode, _, new, change = about.split()
-        if change != "D" and mode != "160000":  # deleted files and submodules have no content
-            files.add((name, new))
-    return files
+    def accepted(self):
+        """Returns the codes of findings that someone accepted with a reason."""
+        file = self.folder / "guard-accepted.json"
+        entries = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
+        return {code for code, reason in entries.items() if reason.strip()}
 
+    def staged_files(self):
+        """Returns (file name, object) for the files as they are staged now."""
+        entries = self.git("ls-files", "--stage", "-z").decode("utf-8", "replace").split("\0")
+        pairs = (entry.split("\t", 1) for entry in entries if entry)
+        return {(name, about.split()[1]) for about, name in pairs if not about.startswith("160000")}
 
-def read_objects(repo, objects):
-    """Yields the content of each object, one at a time."""
-    with subprocess.Popen(["git", "-C", str(repo), "cat-file", "--batch"],
-                          stdin=subprocess.PIPE, stdout=subprocess.PIPE) as reader:
-        for name in objects:
-            reader.stdin.write(name.encode() + b"\n")
-            reader.stdin.flush()
-            size = int(reader.stdout.readline().split()[2])
-            yield reader.stdout.read(size)
-            reader.stdout.read(1)
+    def changed_files(self, commits):
+        """Returns (file name, object) for every version of a file in these commits."""
+        raw = self.git("diff-tree", "--stdin", "-r", "-m", "--root", "--no-renames", "--no-commit-id",
+                       "--no-abbrev", "-z", stdin=commits).decode("utf-8", "replace").split("\0")
+        files = set()
+        for about, name in zip(raw[::2], raw[1::2]):
+            _, mode, _, new, change = about.split()
+            if change != "D" and mode != "160000":  # deleted files and submodules have no content
+                files.add((name, new))
+        return files
 
+    def read(self, objects):
+        """Yields the content of each object, one at a time."""
+        with subprocess.Popen(["git", "-C", str(self.folder), "cat-file", "--batch"],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE) as reader:
+            for name in objects:
+                reader.stdin.write(name.encode() + b"\n")
+                reader.stdin.flush()
+                size = int(reader.stdout.readline().split()[2])
+                yield reader.stdout.read(size)
+                reader.stdout.read(1)
 
-def check_repository(repo, revisions, files):
-    """Returns the problems, and how many file versions and commits were checked."""
-    commits = git(repo, "rev-list", *revisions)
-    files = sorted(files | changed_files(repo, commits))
-    problems = check_commits(
-        git(repo, "log", "--format=%h%n%ae %ce%n%B%x00", *revisions).decode("utf-8", "replace"))
-    for (name, _), data in zip(files, read_objects(repo, [content for _, content in files])):
-        problems += ["%s: %s" % (name, p) for p in check_file(name, data)]
-    return problems, len(files), len(commits.split())
+    def follow(self, tip):
+        """A tag has an author and a message, and can point at anything. Returns its commit and the findings."""
+        found = []
+        while True:
+            kind = self.git("cat-file", "-t", tip).decode().strip()
+            if kind == "commit":
+                return [tip], found
+            if kind == "tree":
+                return [], found + [finding("tag: ", "points at a folder, which cannot be checked", tip)]
+            data = self.git("cat-file", kind, tip)
+            if kind == "blob":
+                return [], found + ["tag, " + p for p in check_file("", data)]
+            found += ["tag, " + p for p in check_text(data.decode("utf-8", "replace"))]
+            tip = data.split()[1].decode()
 
-
-def check_tags(repo, tips):
-    """An annotated tag has an author and a message of its own."""
-    found = []
-    for tip in tips:
-        if git(repo, "cat-file", "-t", tip).strip() == b"tag":
-            text = git(repo, "cat-file", "tag", tip).decode("utf-8", "replace")
-            found += ["tag %s: %s" % (tip[:9], p) for p in check_text(text)]
-    return found
+    def check(self, tips, files):
+        """Returns the findings, and how many file versions and commits were checked."""
+        found, starts = [], []
+        for tip in tips:
+            commits, problems = self.follow(tip)
+            starts += commits
+            found += problems
+        commits = b""
+        if starts:
+            starts = "\n".join(starts).encode() + b"\n"
+            commits = self.git("rev-list", "--stdin", stdin=starts)
+            log = self.git("log", "--stdin", "--format=%H%n%ae%n%ce%n%an%n%cn%n%B%x00", stdin=starts)
+            found += check_commits(log.decode("utf-8", "replace"))
+        files = sorted(files | self.changed_files(commits))
+        for (name, _), data in zip(files, self.read([content for _, content in files])):
+            found += ["%s: %s" % (name, p) for p in check_file(name, data)]
+        return found, len(files), len(commits.split())
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--repo", default=".")
-    parser.add_argument("--push", metavar="REMOTE", help="read the pushed branches from standard input, as git gives them")
+    parser.add_argument("--push", action="store_true",
+                        help="read what is pushed from standard input, as git gives it to a pre-push hook")
     args = parser.parse_args()
-    if args.push is None:
-        tips = git(args.repo, "for-each-ref", "--format=%(objectname)", "refs/tags").decode().split()
-        problems, versions, commits = check_repository(
-            args.repo, ["--exclude=refs/stash", "--all"], staged_files(args.repo))
-    else:
+    sys.stdout.reconfigure(errors="backslashreplace")
+    repo, found = Repository(args.repo), []
+    if args.push:
         # Each line: local name, local object, remote name, remote object. Zeros mean "delete".
-        pushed = [line.split()[1] for line in sys.stdin if line.strip()]
-        tips = [tip for tip in pushed if tip.strip("0")]
-        problems, versions, commits = check_repository(
-            args.repo, [*tips, "--not", "--remotes=" + args.push], set()) if tips else ([], 0, 0)
-    problems += check_tags(args.repo, tips)
-    for problem in problems:
+        lines = sys.stdin.buffer.read().decode("utf-8", "replace").splitlines()
+        lines = [line for line in lines if line.split()[1].strip("0")]
+        found += ["branch or tag name, " + p for p in check_text("\n".join(lines))]
+        problems, versions, commits = repo.check([line.split()[1] for line in lines], set())
+    else:
+        # No commit yet: only the staged files count.
+        tips = repo.git("for-each-ref", "--format=%(objectname)", "--points-at=HEAD", "refs/tags").decode().split() \
+            + ["HEAD"] if repo.git("rev-list", "--max-count=1", "--all") else []
+        problems, versions, commits = repo.check(tips, repo.staged_files())
+    accepted = repo.accepted()
+    found = [p for p in found + problems if p[-13:-1] not in accepted]
+    for problem in found:
         print("BLOCKED  " + problem)
-    print("guard: %d file versions and %d commits checked, %d problems" % (versions, commits, len(problems)))
-    return 1 if problems else 0
+    if found:
+        print("If a finding is harmless, add its code and the reason to guard-accepted.json.")
+    print("guard: %d file versions and %d commits checked, %d problems" % (versions, commits, len(found)))
+    return 1 if found else 0
 
 
 if __name__ == "__main__":

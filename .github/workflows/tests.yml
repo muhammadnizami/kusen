@@ -36,7 +36,7 @@ jobs:
         working-directory: tests/conformance
         env:
           RUSTFLAGS: -C target-feature=+crt-static
-        run: cargo build --release --locked
+        run: cargo test --release --locked && cargo build --release --locked
       - name: Run the probe on Windows
         run: |
           mkdir out
@@ -79,6 +79,7 @@ jobs:
           python3 tools/compare.py --windows out/windows.txt --ours out/vm/results.txt \
             --report out/report/README.md --screenshot screen.png --summary "$GITHUB_STEP_SUMMARY" \
             --commit "$GITHUB_SHA" --run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          echo "The full report, with the screenshot, is the file \`comparison\` at the bottom of this page." >> "$GITHUB_STEP_SUMMARY"
       - name: A program that hangs or crashes is reported
         run: |
           for program in hang crash; do

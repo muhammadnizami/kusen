@@ -12,6 +12,17 @@ mod cases;
 use std::fs::File;
 use std::io::{self, Write};
 
+/// Keeps an answer on one line and makes invisible characters visible.
+fn one_line(value: &str) -> String {
+    let show = |c: char| if c.is_control() { format!("<U+{:04X}>", c as u32) } else { c.to_string() };
+    value.chars().map(show).collect()
+}
+
+#[test]
+fn a_line_break_does_not_look_like_part_of_a_path() {
+    assert_eq!(one_line("C:\\new\n\u{85}é"), "C:\\new<U+000A><U+0085>é");
+}
+
 fn main() -> io::Result<()> {
     let mut out: Box<dyn Write> = match std::env::args_os().nth(1) {
         Some(path) => Box::new(File::create(path)?),
@@ -19,13 +30,10 @@ fn main() -> io::Result<()> {
     };
     writeln!(out, "# version = {}", cases::windows_version())?;
     cases::run_all(&mut |id, value| {
-        // An answer always stays on one line, and nothing in it is invisible.
-        let mut line = format!("{id} = ");
-        for c in value.chars() {
-            if c.is_control() { line.extend(c.escape_default()) } else { line.push(c) }
-        }
         // Each line is written at once, so a crash cannot hide the cases before it.
-        writeln!(out, "{line}").and_then(|()| out.flush()).expect("cannot write the results");
+        writeln!(out, "{id} = {}", one_line(&value))
+            .and_then(|()| out.flush())
+            .expect("cannot write the results");
     });
     writeln!(out, "# finished")
 }

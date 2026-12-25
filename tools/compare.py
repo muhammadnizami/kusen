@@ -18,6 +18,7 @@ DIFFERENT = "DIFFERENT"
 KNOWN = "known difference"
 FIXED = "NOW MATCHES, remove it from the known differences"
 CHANGED = "CHANGED, these are not the answers listed in the known differences"
+NO_REASON = "NO REASON in the known differences"
 NO_OURS = "MISSING on " + NAME
 NO_WINDOWS = "MISSING on Windows"
 UNEXPLAINED = "NO EXPLANATION in cases.json"
@@ -79,14 +80,17 @@ def judge(windows, ours, explained, known):
             verdicts[case] = DIFFERENT
         else:
             answers = known[case].get("windows"), known[case].get("ours")
-            verdicts[case] = KNOWN if answers == (windows[case], ours[case]) else CHANGED
+            reason = known[case].get("reason", "").strip()
+            verdicts[case] = CHANGED if answers != (windows[case], ours[case]) else KNOWN if reason else NO_REASON
     return verdicts
 
 
 def find_problems(windows_details, our_details, verdicts):
     """Returns the reasons to fail, as sentences. No reasons means a pass."""
     problems = []
-    for name, details in (("Windows", windows_details), (NAME, our_details)):
+    for name, details, is_windows in (("Windows", windows_details, True), (NAME, our_details, False)):
+        if details.get("system") and ("Windows" in details["system"]) != is_windows:
+            problems.append("The results given as %s come from another system: %s." % (name, details["system"]))
         # An exit code alone is not enough: Linux keeps only its last byte.
         if "finished" not in details:
             problems.append("The test program did not reach its end on %s." % name)
@@ -95,6 +99,8 @@ def find_problems(windows_details, our_details, verdicts):
             problems.append("The results from %s do not say: %s." % (name, ", ".join(missing)))
     if windows_details.get("probe") != our_details.get("probe"):
         problems.append("The two systems did not run the same program file.")
+    if our_details.get("network") != "none":
+        problems.append("The virtual machine had a network connection, or did not say.")
     failing = sum(verdict not in PASSING for verdict in verdicts.values())
     if failing or not verdicts:
         problems.append("Cases that need attention: %d." % failing)
@@ -115,6 +121,8 @@ def show(value):
     space = " " if "`" in value else ""
     match = re.search(r"error (\d+)$", value)
     meaning = ERRORS.get(int(match.group(1))) if match else None
+    if value != value.strip():
+        meaning = "with a space at its start or end"
     return fence + space + value.replace("|", "\\|") + space + fence + (" (%s)" % meaning if meaning else "")
 
 
@@ -145,7 +153,7 @@ def write_report(windows, ours, details, explained, known, verdicts, problems, s
     ]
     if different:
         lines += table(header, [
-            row(case, verdicts[case] + (". " + known[case]["reason"] if case in known else ""))
+            row(case, verdicts[case] + (". " + known[case].get("reason", "") if case in known else ""))
             for case in different])
     else:
         lines.append("None.")
@@ -154,6 +162,8 @@ def write_report(windows, ours, details, explained, known, verdicts, problems, s
                   "The %s virtual machine at the end of the run. Its text screen cannot draw every letter, "
                   "so the table below has the exact answers." % NAME, "",
                   "![Screen of the %s virtual machine](%s)" % (NAME, screenshot)]
+    else:
+        lines += ["", "The screenshot is not shown here. The full report has it."]
     lines += ["", "## All cases", "",
               *table(header, [row(case, SAME if verdict == SAME else "see Differences")
                               for case, verdict in verdicts.items()])]

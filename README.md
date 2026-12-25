@@ -26,7 +26,7 @@ After cloning, turn on the safety check once:
 git config core.hooksPath .githooks
 ```
 
-It reads every version of every file in a push and stops the usual kinds of passwords and keys, personal email addresses, Microsoft files, programs, fonts and archives. The same check runs on GitHub. No tool recognises every password, so also look at what you push.
+It reads every version of every file in a push and stops the usual kinds of passwords and keys, personal email addresses, Microsoft files, programs, fonts and archives. The same check runs on GitHub. No tool recognises every password, so also look at what you push. If it stops something harmless, add the code it shows to `guard-accepted.json`, with the reason.
 
 ## Ground rules
 

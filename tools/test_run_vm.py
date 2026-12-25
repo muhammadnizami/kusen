@@ -72,9 +72,16 @@ class Run(unittest.TestCase):
         self.assertIn("did not switch itself off", self.run_machine(DONE, "time.sleep(60)")[0])
 
     def test_no_screenshot(self):
-        camera = mock.Mock(side_effect=OSError("no answer"))
-        self.assertIn("no screenshot could be taken: no answer",
-                      self.run_machine(DONE, camera=camera)[0])
+        for error in (OSError("no answer"), ValueError("no answer")):
+            problem, results = self.run_machine(DONE, camera=mock.Mock(side_effect=error))
+            self.assertIn("no screenshot could be taken: no answer", problem)
+            self.assertEqual(results, "a = 1\n# finished\n")
+
+    def test_machine_has_no_network_and_does_not_change_the_image(self):
+        command = run_vm.machine_command(pathlib.Path("image"), pathlib.Path("job"), pathlib.Path("out"))
+        self.assertEqual(command[command.index("-nic") + 1], "none")
+        self.assertEqual([part for part in command if part.startswith("file=") and "snapshot=on" not in part
+                          and "readonly=on" not in part], [])
 
     def test_blank_screenshot(self):
         for screen in (BLANK, ONE_LINE):

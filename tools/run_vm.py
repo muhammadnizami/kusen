@@ -130,7 +130,7 @@ def run(command, out, limit):
             machine.wait(STOP_SECONDS)
     except subprocess.TimeoutExpired:
         problems.append("the virtual machine did not switch itself off")
-    except (OSError, RuntimeError, zlib.error) as error:
+    except (OSError, RuntimeError, ValueError, zlib.error) as error:
         problems.append("no screenshot could be taken: %s" % error)
     finally:
         machine.kill()

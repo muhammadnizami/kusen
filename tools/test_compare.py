@@ -13,15 +13,18 @@ import compare
 EXPLAINED = {"a.one": "First thing", "a.two": "Use / instead of \\, and *more*"}
 RESULTS = {"a.one": "ok", "a.two": "error 2"}
 KNOWN = {"a.two": {"windows": "error 2", "ours": "error 3", "reason": "Not built yet."}}
-GOOD = "# system = S\n# version = 10\n# probe = 1\na.one = ok\na.two = error 2\n# finished\n"
-DETAILS = {"system": "S", "version": "10", "probe": "1", "finished": ""}
+WINDOWS = "# system = Windows 11\n# version = 10\n# probe = 1\na.one = ok\na.two = error 2\n# finished\n"
+GOOD = WINDOWS.replace("Windows 11", "Ours\n# network = none")
+DETAILS = {"version": "10", "probe": "1", "finished": ""}
+OUR_DETAILS = {"system": "Ours", "network": "none", **DETAILS}
 
 
 class Judge(unittest.TestCase):
     def check(self, expected, passes, windows=RESULTS, ours=RESULTS, explained=EXPLAINED, known=None):
         verdicts = compare.judge(windows, ours, explained, known or {})
         self.assertEqual(verdicts["a.two"], expected)
-        self.assertEqual(not compare.find_problems(DETAILS, DETAILS, verdicts), passes)
+        problems = compare.find_problems({"system": "Windows 11", **DETAILS}, OUR_DETAILS, verdicts)
+        self.assertEqual(not problems, passes)
 
     def test_same(self):
         self.check(compare.SAME, True)
@@ -44,6 +47,10 @@ class Judge(unittest.TestCase):
         self.check(compare.CHANGED, False, ours={**RESULTS, "a.two": "error 5"}, known=KNOWN)
         self.check(compare.CHANGED, False, windows={**RESULTS, "a.two": "error 5"},
                    ours={**RESULTS, "a.two": "error 3"}, known=KNOWN)
+
+    def test_c4_known_difference_without_a_reason_fails(self):
+        for entry in ({**KNOWN["a.two"], "reason": " "}, {"windows": "error 2", "ours": "error 3"}):
+            self.check(compare.NO_REASON, False, ours={**RESULTS, "a.two": "error 3"}, known={"a.two": entry})
 
     def test_known_difference_that_is_missing_fails(self):
         self.check(compare.NO_OURS, False, ours={"a.one": "ok"}, known=KNOWN)
@@ -86,48 +93,59 @@ class CommandLine(unittest.TestCase):
             self.assertIn(text, report)
 
     def test_pass(self):
-        code, report, _ = self.compare(GOOD, GOOD)
+        code, report, _ = self.compare(WINDOWS, GOOD)
         self.assertEqual(code, 0)
         self.assertIn("**PASS.** 2 of 2", report)
         self.assertIn("(screen.png)", report)
 
     def test_c6_report_explains_a_difference(self):
-        self.assertFails(GOOD, GOOD.replace("error 2", "error 32"), "1 of 2", "`a.two`",
+        self.assertFails(WINDOWS, GOOD.replace("error 2", "error 32"), "1 of 2", "`a.two`",
                          r"Use / instead of \\, and \*more\*", "`error 2` (file not found)",
                          "`error 32` (in use by another program)")
 
     def test_summary_has_no_picture_and_keeps_what_was_there(self):
         self.write("summary.md", "before\n")
-        self.compare(GOOD, GOOD)
+        self.compare(WINDOWS, GOOD)
         summary = (self.folder / "summary.md").read_text(encoding="utf-8")
         self.assertTrue(summary.startswith("before\n# Comparison"))
-        self.assertNotIn("creenshot", summary)
+        self.assertNotIn("screen.png", summary)
+        self.assertIn("The screenshot is not shown here", summary)
 
     def test_c1_different_program_files_fail(self):
-        self.assertFails(GOOD, GOOD.replace("probe = 1", "probe = 2"), "same program file")
+        self.assertFails(WINDOWS, GOOD.replace("probe = 1", "probe = 2"), "same program file")
 
     def test_results_must_say_where_they_come_from(self):
-        unknown = GOOD.replace("# probe = 1\n", "")
-        self.assertFails(unknown, unknown, "The results from Windows do not say: Test program")
+        for line, label in (("# probe = 1\n", "Test program"), ("# version = 10\n", "Windows version")):
+            self.assertFails(WINDOWS.replace(line, ""), GOOD.replace(line, ""), "from Windows do not say: " + label)
+        self.assertFails(WINDOWS, GOOD.replace("# system = Ours\n", ""), "do not say: System")
+
+    def test_c8_results_from_the_wrong_system_fail(self):
+        self.assertFails(GOOD, GOOD, "The results given as Windows come from another system: Ours.")
+        self.assertFails(WINDOWS, WINDOWS, "The results given as %s come from another" % compare.NAME)
+
+    def test_c8_network_connection_fails(self):
+        for line in ("# network = eth0\n", ""):
+            self.assertFails(WINDOWS, GOOD.replace("# network = none\n", line), "had a network connection")
 
     def test_program_that_stopped_early_fails(self):
-        self.assertFails(GOOD, GOOD.replace("# finished\n", ""), "did not reach its end on " + compare.NAME)
+        self.assertFails(WINDOWS, GOOD.replace("# finished\n", ""), "did not reach its end on " + compare.NAME)
 
     def test_c3_empty_file_fails(self):
-        self.assertFails(GOOD, "", "Cases that need attention: 2.")
+        self.assertFails(WINDOWS, "", "Cases that need attention: 2.")
         self.assertFails("", "", "Cases that need attention: 2.")
 
     def test_damaged_results_fail_with_a_report(self):
-        self.assertFails(GOOD, GOOD + "a.one = ok\n", "Line 7 from %s repeats `a.one`." % compare.NAME)
-        self.assertFails(GOOD, GOOD + "nonsense\n", "Line 7 from %s is not a result." % compare.NAME)
+        self.assertFails(WINDOWS, GOOD + "a.one = ok\n", "Line 8 from %s repeats `a.one`." % compare.NAME)
+        self.assertFails(WINDOWS, GOOD + "nonsense\n", "Line 8 from %s is not a result." % compare.NAME)
 
     def test_invisible_characters_count(self):
         for hidden in ("\f", "\r", "\x1c", "\u2028", "\u00a0", " "):
-            self.assertFails(GOOD, GOOD.replace("error 2", "error 2" + hidden), "1 of 2")
+            self.assertFails(WINDOWS, GOOD.replace("error 2", "error 2" + hidden), "1 of 2")
+        self.assertFails(WINDOWS, GOOD.replace("error 2", "error 2 "), "(with a space at its start or end)")
 
     def test_missing_screenshot_fails(self):
         (self.folder / "screen.png").unlink()
-        self.assertFails(GOOD, GOOD, "The screenshot is missing.")
+        self.assertFails(WINDOWS, GOOD, "The screenshot is missing.")
 
     def test_no_old_report_is_left_after_an_error(self):
         self.report.write_text("**PASS.**", encoding="utf-8")
@@ -138,7 +156,7 @@ class CommandLine(unittest.TestCase):
 
     def test_answers_the_console_cannot_print(self):
         known = {"a.two": {"windows": "\u0131", "ours": "\u01c4", "reason": "Letters."}}
-        code, report, printed = self.compare(GOOD.replace("error 2", "\u0131"), GOOD.replace("error 2", "\u01c4"), known)
+        code, report, printed = self.compare(WINDOWS.replace("error 2", "\u0131"), GOOD.replace("error 2", "\u01c4"), known)
         self.assertEqual(code, 0, printed)
         self.assertIn("`\u0131`", report)
 
