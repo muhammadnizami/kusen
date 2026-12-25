@@ -11,6 +11,11 @@ use std::ptr::{null, null_mut};
 type Emit<'a> = &'a mut dyn FnMut(&str, String);
 
 pub fn run_all(emit: Emit) {
+    // No case may see an error code that an earlier one left behind.
+    let emit: Emit = &mut |id: &str, value: String| {
+        emit(id, value);
+        unsafe { SetLastError(0) };
+    };
     paths(emit);
     files(emit);
     strings(emit);
@@ -80,14 +85,17 @@ fn files(emit: Emit) {
             return format!("error {code}");
         }
         unsafe { CloseHandle(handle) };
-        if code == 0 { "ok".to_string() } else { format!("ok, last error {code}") }
+        if code == 0 { "ok".to_string() } else { format!("ok, code {code}") }
     };
 
     emit("file.open_missing_file", try_open("missing.txt", GENERIC_READ, OPEN_EXISTING));
     emit("file.open_missing_folder", try_open(r"missing\file.txt", GENERIC_READ, OPEN_EXISTING));
     emit("file.create_new", try_open("MixedCase.txt", GENERIC_WRITE, CREATE_NEW));
     emit("file.create_new_twice", try_open("MixedCase.txt", GENERIC_WRITE, CREATE_NEW));
-    emit("file.create_over_existing", try_open("MixedCase.txt", GENERIC_WRITE, CREATE_ALWAYS));
+    std::fs::write(root.join("MixedCase.txt"), "old text").expect("cannot write a test file");
+    let replaced = try_open("MixedCase.txt", GENERIC_WRITE, CREATE_ALWAYS);
+    let left = std::fs::metadata(root.join("MixedCase.txt")).expect("cannot read the size of a test file").len();
+    emit("file.create_over_existing", format!("{replaced}, {left} bytes left"));
     emit("file.open_other_case", try_open("MIXEDCASE.TXT", GENERIC_READ, OPEN_EXISTING));
 
     let (held, _) = open("MixedCase.txt", GENERIC_READ, OPEN_EXISTING);
@@ -117,9 +125,10 @@ fn strings(emit: Emit) {
     emit("string.equal_ignoring_case", format!("{ordinal}"));
 
     // A plain insertion sort: the library's sort may stop the program if the
-    // comparison contradicts itself, and that would hide the result.
+    // comparison contradicts itself, and that would hide the result. The words
+    // go in backwards, so words that wrongly count as equal end up backwards.
     let mut words: Vec<&str> = Vec::new();
-    for word in ["Zebra", "coop", "co-op", "apple", "CO-OP", "äpple", "cooperate", "10", "9", "_a"] {
+    for word in ["Zebra", "cooperate", "CO-OP", "co-op", "coop", "äpple", "apple", "9", "10", "_a"] {
         let place = words.iter().position(|other| compare(word, other) == 1).unwrap_or(words.len());
         words.insert(place, word);
     }

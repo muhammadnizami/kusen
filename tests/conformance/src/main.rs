@@ -18,11 +18,14 @@ fn main() -> io::Result<()> {
         None => Box::new(io::stdout()),
     };
     writeln!(out, "# version = {}", cases::windows_version())?;
-    // Each line is written at once, so a crash cannot hide the cases before it.
     cases::run_all(&mut |id, value| {
-        writeln!(out, "{id} = {value}")
-            .and_then(|()| out.flush())
-            .expect("cannot write the results");
+        // An answer always stays on one line, and nothing in it is invisible.
+        let mut line = format!("{id} = ");
+        for c in value.chars() {
+            if c.is_control() { line.extend(c.escape_default()) } else { line.push(c) }
+        }
+        // Each line is written at once, so a crash cannot hide the cases before it.
+        writeln!(out, "{line}").and_then(|()| out.flush()).expect("cannot write the results");
     });
     writeln!(out, "# finished")
 }

@@ -11,6 +11,7 @@ jobs:
     # A push to this repository already runs everything, also for its pull requests.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -25,6 +26,7 @@ jobs:
     name: Record what Windows does
     needs: tools
     runs-on: windows-2025
+    timeout-minutes: 10
     defaults:
       run:
         shell: bash
@@ -51,10 +53,11 @@ jobs:
           name: windows
           path: out
 
-  kusen:
-    name: Do the same on Kusen and compare
+  compare:
+    name: Do the same on our system and compare
     needs: windows
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     container:
       image: debian:trixie
       options: --privileged
@@ -74,8 +77,8 @@ jobs:
         run: |
           mkdir out/report && cp out/vm/screen.png out/report/
           python3 tools/compare.py --windows out/windows.txt --ours out/vm/results.txt \
-            --report out/report/README.md --screenshot screen.png --commit "$GITHUB_SHA" \
-            --run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            --report out/report/README.md --screenshot screen.png --summary "$GITHUB_STEP_SUMMARY" \
+            --commit "$GITHUB_SHA" --run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
       - name: A program that hangs or crashes is reported
         run: |
           for program in hang crash; do
@@ -83,18 +86,16 @@ jobs:
               cat out/$program.txt; echo "$program.exe was not reported"; exit 1
             fi
             cat out/$program.txt
+            grep "^$program.started = yes$" out/$program/results.txt
           done
-          grep -q 'did not end within 20 seconds' out/hang.txt
-          grep -q 'crashed or failed' out/crash.txt
-      - name: Show the report
-        if: always()
-        run: if [ -f out/report/README.md ]; then grep -v '^!\[' out/report/README.md >> "$GITHUB_STEP_SUMMARY"; fi
+          grep 'did not end within 20 seconds' out/hang.txt
+          grep 'crashed or failed' out/crash.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: comparison
           path: |
             out/report
-            out/windows.txt
-            out/vm/*.txt
+            out/*.txt
+            out/*/results.txt
             out/*/console.log

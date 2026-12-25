@@ -1,6 +1,7 @@
 {
   "time.leap_day_in_wrong_year": {
-    "answer": "133221024000000000",
+    "windows": "error 87",
+    "ours": "133221024000000000",
     "reason": "Wine 10 accepts the date and returns 1 March 2023. Work item [9](https://github.com/muhammadnizami/kusen/issues/9)."
   }
 }

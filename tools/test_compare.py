@@ -1,5 +1,6 @@
 """Tests for compare.py. The numbers refer to the checks in FSD 001."""
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -9,17 +10,18 @@ import unittest
 
 import compare
 
-EXPLAINED = {"a.one": "First thing", "a.two": "Second thing"}
+EXPLAINED = {"a.one": "First thing", "a.two": "Use / instead of \\, and *more*"}
 RESULTS = {"a.one": "ok", "a.two": "error 2"}
-KNOWN = {"a.two": {"answer": "error 3", "reason": "Not built yet."}}
-GOOD = "# probe = 1\na.one = ok\na.two = error 2\n# finished\n"
+KNOWN = {"a.two": {"windows": "error 2", "ours": "error 3", "reason": "Not built yet."}}
+GOOD = "# system = S\n# version = 10\n# probe = 1\na.one = ok\na.two = error 2\n# finished\n"
+DETAILS = {"system": "S", "version": "10", "probe": "1", "finished": ""}
 
 
 class Judge(unittest.TestCase):
     def check(self, expected, passes, windows=RESULTS, ours=RESULTS, explained=EXPLAINED, known=None):
         verdicts = compare.judge(windows, ours, explained, known or {})
         self.assertEqual(verdicts["a.two"], expected)
-        self.assertEqual(not compare.find_problems({"finished": ""}, {"finished": ""}, verdicts), passes)
+        self.assertEqual(not compare.find_problems(DETAILS, DETAILS, verdicts), passes)
 
     def test_same(self):
         self.check(compare.SAME, True)
@@ -40,57 +42,105 @@ class Judge(unittest.TestCase):
 
     def test_c4_known_difference_with_another_answer_fails(self):
         self.check(compare.CHANGED, False, ours={**RESULTS, "a.two": "error 5"}, known=KNOWN)
+        self.check(compare.CHANGED, False, windows={**RESULTS, "a.two": "error 5"},
+                   ours={**RESULTS, "a.two": "error 3"}, known=KNOWN)
 
     def test_known_difference_that_is_missing_fails(self):
         self.check(compare.NO_OURS, False, ours={"a.one": "ok"}, known=KNOWN)
 
     def test_c5_unexplained_case_fails(self):
         self.check(compare.UNEXPLAINED, False, explained={"a.one": "First thing"})
+        self.check(compare.UNEXPLAINED, False, explained={**EXPLAINED, "a.two": " "})
 
 
 class CommandLine(unittest.TestCase):
-    def run_compare(self, windows, ours):
-        with tempfile.TemporaryDirectory() as folder:
-            folder = pathlib.Path(folder)
-            files = {"w.txt": windows, "o.txt": ours, "c.json": json.dumps(EXPLAINED), "n.json": "{}"}
-            for name, content in files.items():
-                (folder / name).write_text(content, encoding="utf-8")
-            done = subprocess.run(
-                [sys.executable, compare.__file__, "--windows", "w.txt", "--ours", "o.txt", "--cases", "c.json",
-                 "--known", "n.json", "--report", "r.md", "--screenshot", "screen.png"],
-                cwd=str(folder), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            report = folder / "r.md"
-            return done.returncode, report.read_text(encoding="utf-8") if report.exists() else ""
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = pathlib.Path(folder.name)
+        self.report = self.folder / "report.md"
+        self.write("screen.png", "a picture")
 
-    def assertFails(self, ours, reason):
-        code, report = self.run_compare(GOOD, ours)
-        self.assertEqual(code, 1)
-        self.assertIn("**FAIL.**", report)
-        self.assertIn(reason, report)
+    def write(self, name, content):
+        (self.folder / name).write_bytes(content.encode("utf-8"))
 
-    def test_pass(self):
-        code, report = self.run_compare(GOOD, GOOD)
-        self.assertEqual(code, 0)
-        self.assertIn("**PASS.** 2 of 2", report)
+    def compare(self, windows, ours, known=None):
+        """Returns the exit code, the report and what was printed."""
+        self.write("windows.txt", windows)
+        self.write("ours.txt", ours)
+        self.write("cases.json", json.dumps(EXPLAINED))
+        self.write("known.json", json.dumps(known or {}))
+        done = subprocess.run(
+            [sys.executable, compare.__file__, "--windows", "windows.txt", "--ours", "ours.txt",
+             "--cases", "cases.json", "--known", "known.json", "--report", "report.md",
+             "--summary", "summary.md", "--screenshot", "screen.png"],
+            cwd=str(self.folder), env={**os.environ, "PYTHONIOENCODING": "ascii"},
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        report = self.report.read_text(encoding="utf-8") if self.report.exists() else ""
+        return done.returncode, report, done.stdout.decode()
 
-    def test_report_explains_a_difference(self):
-        code, report = self.run_compare(GOOD, GOOD.replace("error 2", "error 32"))
-        self.assertEqual(code, 1)
-        for text in ("**FAIL.** 1 of 2", "Second thing", "`error 2` (file not found)",
-                     "`error 32` (in use by another program)", "screen.png"):
+    def assertFails(self, windows, ours, *reasons):
+        code, report, printed = self.compare(windows, ours)
+        self.assertEqual(code, 1, printed)
+        for text in ("**FAIL.**", *reasons):
             self.assertIn(text, report)
 
+    def test_pass(self):
+        code, report, _ = self.compare(GOOD, GOOD)
+        self.assertEqual(code, 0)
+        self.assertIn("**PASS.** 2 of 2", report)
+        self.assertIn("(screen.png)", report)
+
+    def test_c6_report_explains_a_difference(self):
+        self.assertFails(GOOD, GOOD.replace("error 2", "error 32"), "1 of 2", "`a.two`",
+                         r"Use / instead of \\, and \*more\*", "`error 2` (file not found)",
+                         "`error 32` (in use by another program)")
+
+    def test_summary_has_no_picture_and_keeps_what_was_there(self):
+        self.write("summary.md", "before\n")
+        self.compare(GOOD, GOOD)
+        summary = (self.folder / "summary.md").read_text(encoding="utf-8")
+        self.assertTrue(summary.startswith("before\n# Comparison"))
+        self.assertNotIn("creenshot", summary)
+
     def test_c1_different_program_files_fail(self):
-        self.assertFails(GOOD.replace("probe = 1", "probe = 2"), "same program file")
+        self.assertFails(GOOD, GOOD.replace("probe = 1", "probe = 2"), "same program file")
+
+    def test_results_must_say_where_they_come_from(self):
+        unknown = GOOD.replace("# probe = 1\n", "")
+        self.assertFails(unknown, unknown, "The results from Windows do not say: Test program")
 
     def test_program_that_stopped_early_fails(self):
-        self.assertFails(GOOD.replace("# finished\n", ""), "did not reach its end on " + compare.NAME)
+        self.assertFails(GOOD, GOOD.replace("# finished\n", ""), "did not reach its end on " + compare.NAME)
 
     def test_c3_empty_file_fails(self):
-        self.assertFails("", "Cases that need attention: 2.")
+        self.assertFails(GOOD, "", "Cases that need attention: 2.")
+        self.assertFails("", "", "Cases that need attention: 2.")
 
-    def test_repeated_case_fails(self):
-        self.assertNotEqual(self.run_compare(GOOD, GOOD + "a.one = ok\n")[0], 0)
+    def test_damaged_results_fail_with_a_report(self):
+        self.assertFails(GOOD, GOOD + "a.one = ok\n", "Line 7 from %s repeats `a.one`." % compare.NAME)
+        self.assertFails(GOOD, GOOD + "nonsense\n", "Line 7 from %s is not a result." % compare.NAME)
+
+    def test_invisible_characters_count(self):
+        for hidden in ("\f", "\r", "\x1c", "\u2028", "\u00a0", " "):
+            self.assertFails(GOOD, GOOD.replace("error 2", "error 2" + hidden), "1 of 2")
+
+    def test_missing_screenshot_fails(self):
+        (self.folder / "screen.png").unlink()
+        self.assertFails(GOOD, GOOD, "The screenshot is missing.")
+
+    def test_no_old_report_is_left_after_an_error(self):
+        self.report.write_text("**PASS.**", encoding="utf-8")
+        self.write("cases.json", "{")
+        subprocess.run([sys.executable, compare.__file__, "--windows", "none", "--ours", "none", "--report", "report.md"],
+                       cwd=str(self.folder), stderr=subprocess.DEVNULL)
+        self.assertFalse(self.report.exists())
+
+    def test_answers_the_console_cannot_print(self):
+        known = {"a.two": {"windows": "\u0131", "ours": "\u01c4", "reason": "Letters."}}
+        code, report, printed = self.compare(GOOD.replace("error 2", "\u0131"), GOOD.replace("error 2", "\u01c4"), known)
+        self.assertEqual(code, 0, printed)
+        self.assertIn("`\u0131`", report)
 
 
 class CaseList(unittest.TestCase):
@@ -100,12 +150,14 @@ class CaseList(unittest.TestCase):
         source = (self.folder / "src" / "cases.rs").read_text(encoding="utf-8")
         groups = "path|file|string|time|number|memory|module|environment"
         in_probe = set(re.findall(r'"((?:%s)\.[a-z0-9_]+)"' % groups, source))
-        self.assertEqual(in_probe, set(json.loads((self.folder / "cases.json").read_text(encoding="utf-8"))))
+        explained = json.loads((self.folder / "cases.json").read_text(encoding="utf-8"))
+        self.assertEqual(in_probe, set(explained))
+        self.assertEqual([case for case, text in explained.items() if len(text) < 10], [])
 
-    def test_known_differences_have_an_answer_and_a_reason(self):
+    def test_known_differences_are_complete(self):
         known = json.loads((self.folder / "known-differences.json").read_text(encoding="utf-8"))
         for case, entry in known.items():
-            self.assertEqual(sorted(entry), ["answer", "reason"], case)
+            self.assertEqual(sorted(entry), ["ours", "reason", "windows"], case)
             self.assertIn("/issues/", entry["reason"], case + " has no link to its work item")
 
 

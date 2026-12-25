@@ -17,7 +17,7 @@ SAME = "same"
 DIFFERENT = "DIFFERENT"
 KNOWN = "known difference"
 FIXED = "NOW MATCHES, remove it from the known differences"
-CHANGED = "CHANGED, no longer the answer listed in the known differences"
+CHANGED = "CHANGED, these are not the answers listed in the known differences"
 NO_OURS = "MISSING on " + NAME
 NO_WINDOWS = "MISSING on Windows"
 UNEXPLAINED = "NO EXPLANATION in cases.json"
@@ -27,7 +27,9 @@ PASSING = (SAME, KNOWN)
 LABELS = {
     "system": "System", "version": "Windows version that programs see",
     "probe": "Test program (SHA-256)", "kernel": "Kernel", "wine": "Wine",
+    "network": "Network connection",
 }
+REQUIRED = ("system", "version", "probe")
 ERRORS = {
     2: "file not found", 3: "folder not found", 5: "access denied",
     18: "no more files", 32: "in use by another program", 80: "file exists",
@@ -37,27 +39,33 @@ ERRORS = {
 }
 
 
-def read_results(path):
-    """Returns the '# name = value' details and the 'case = value' results."""
-    details, results = {}, {}
-    lines = pathlib.Path(path).read_text(encoding="utf-8").splitlines()
+def read_results(path, system):
+    """Returns the '# name = value' details, the 'case = value' results and the problems."""
+    details, results, problems = {}, {}, []
+    # Not splitlines(): it also splits at characters that can be part of an answer.
+    lines = pathlib.Path(path).read_bytes().decode("utf-8", "replace").split("\n")
     for number, line in enumerate(lines, 1):
+        name, separator, value = line.partition(" = ")
+        target = results
         if line.startswith("#"):
-            name, _, value = line[1:].partition(" = ")
-            details[name.strip()] = value.strip()
-        elif line.strip():
-            case, separator, value = line.partition(" = ")
-            if not separator or case in results:
-                raise ValueError("%s, line %d: not a new result: %r" % (path, number, line))
-            results[case] = value
-    return details, results
+            target, name = details, name[1:].strip()
+        elif not line:
+            continue
+        elif not separator:
+            problems.append("Line %d from %s is not a result." % (number, system))
+            continue
+        if name in target:
+            problems.append("Line %d from %s repeats `%s`." % (number, system, name))
+        else:
+            target[name] = value
+    return details, results, problems
 
 
 def judge(windows, ours, explained, known):
     """Gives every case exactly one result."""
     verdicts = {}
     for case in dict.fromkeys([*explained, *windows, *ours, *known]):
-        if case not in explained:
+        if not explained.get(case, "").strip():
             verdicts[case] = UNEXPLAINED
         elif case not in windows and case not in ours:
             verdicts[case] = NOT_RUN
@@ -70,7 +78,8 @@ def judge(windows, ours, explained, known):
         elif case not in known:
             verdicts[case] = DIFFERENT
         else:
-            verdicts[case] = KNOWN if ours[case] == known[case]["answer"] else CHANGED
+            answers = known[case].get("windows"), known[case].get("ours")
+            verdicts[case] = KNOWN if answers == (windows[case], ours[case]) else CHANGED
     return verdicts
 
 
@@ -81,6 +90,9 @@ def find_problems(windows_details, our_details, verdicts):
         # An exit code alone is not enough: Linux keeps only its last byte.
         if "finished" not in details:
             problems.append("The test program did not reach its end on %s." % name)
+        missing = [LABELS[item] for item in REQUIRED if not details.get(item)]
+        if missing:
+            problems.append("The results from %s do not say: %s." % (name, ", ".join(missing)))
     if windows_details.get("probe") != our_details.get("probe"):
         problems.append("The two systems did not run the same program file.")
     failing = sum(verdict not in PASSING for verdict in verdicts.values())
@@ -89,13 +101,21 @@ def find_problems(windows_details, our_details, verdicts):
     return problems
 
 
+def plain(text):
+    """Text that Markdown shows exactly as it is."""
+    return re.sub(r"([\\|`*_<>\[\]])", r"\\\1", text)
+
+
 def show(value):
     if value is None:
         return "*nothing*"
+    if not value:
+        return "*empty*"
+    fence = "`" * (max(map(len, re.findall("`+", value)), default=0) + 1)
+    space = " " if "`" in value else ""
     match = re.search(r"error (\d+)$", value)
     meaning = ERRORS.get(int(match.group(1))) if match else None
-    shown = "`%s`" % value.replace("|", "\\|") if value else "*empty*"
-    return "%s (%s)" % (shown, meaning) if meaning else shown
+    return fence + space + value.replace("|", "\\|") + space + fence + (" (%s)" % meaning if meaning else "")
 
 
 def table(header, rows):
@@ -104,22 +124,23 @@ def table(header, rows):
 
 
 def write_report(windows, ours, details, explained, known, verdicts, problems, source, screenshot):
-    header = ("What was tried", "Windows", NAME, "Result")
+    header = ("Case", "What was tried", "Windows", NAME, "Result")
 
     def row(case, result):
-        return [explained.get(case, case), show(windows.get(case)), show(ours.get(case)), result]
+        return ["`%s`" % case, plain(explained.get(case, "")), show(windows.get(case)), show(ours.get(case)), result]
 
     same, listed = (sum(v == kind for v in verdicts.values()) for kind in (SAME, KNOWN))
     different = [case for case, verdict in verdicts.items() if verdict != SAME]
+    summary = ["%d of %d cases behave the same." % (same, len(verdicts)), "Known differences: %d." % listed]
     lines = [
         "# Comparison report: Windows and " + NAME, "",
-        "**%s.** %d of %d cases behave the same. Known differences: %d. %s"
-        % ("FAIL" if problems else "PASS", same, len(verdicts), listed, " ".join(problems)), "",
+        " ".join(["**%s.**" % ("FAIL" if problems else "PASS"), *summary, *problems]), "",
         "One test program ran on both systems. It tries small things that Windows programs do, "
         "such as opening a file that does not exist, and writes down what happened. "
         "Windows is always taken to be right.", "",
         source, "",
         *table(("", "Windows", NAME), details), "",
+        "The two Windows versions may differ, because %s chooses which version it shows to programs." % NAME, "",
         "## Differences", "",
     ]
     if different:
@@ -129,7 +150,9 @@ def write_report(windows, ours, details, explained, known, verdicts, problems, s
     else:
         lines.append("None.")
     if screenshot:
-        lines += ["", "## Screenshot", "", "The %s virtual machine at the end of the run:" % NAME, "",
+        lines += ["", "## Screenshot", "",
+                  "The %s virtual machine at the end of the run. Its text screen cannot draw every letter, "
+                  "so the table below has the exact answers." % NAME, "",
                   "![Screen of the %s virtual machine](%s)" % (NAME, screenshot)]
     lines += ["", "## All cases", "",
               *table(header, [row(case, SAME if verdict == SAME else "see Differences")
@@ -142,34 +165,43 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--windows", required=True, help="results from real Windows")
     parser.add_argument("--ours", required=True, help="results from our system")
-    parser.add_argument("--report", required=True, help="Markdown report to write")
+    parser.add_argument("--report", required=True, type=pathlib.Path, help="Markdown report to write")
+    parser.add_argument("--summary", type=pathlib.Path, help="add the report without its picture to this file")
     parser.add_argument("--cases", default=folder / "cases.json")
     parser.add_argument("--known", default=folder / "known-differences.json")
-    parser.add_argument("--screenshot", help="picture to show in the report")
+    parser.add_argument("--screenshot", help="picture to show, as a path next to the report")
     parser.add_argument("--commit", default="unknown", help="commit that was tested")
     parser.add_argument("--run", help="web address of the run")
     args = parser.parse_args()
+    sys.stdout.reconfigure(errors="backslashreplace")  # not every console can print every answer
+    if args.report.exists():
+        args.report.unlink()  # so that no old report is left if something goes wrong
 
     explained = json.loads(pathlib.Path(args.cases).read_text(encoding="utf-8"))
     known = json.loads(pathlib.Path(args.known).read_text(encoding="utf-8"))
-    windows_details, windows = read_results(args.windows)
-    our_details, ours = read_results(args.ours)
+    windows_details, windows, problems = read_results(args.windows, "Windows")
+    our_details, ours, more_problems = read_results(args.ours, NAME)
     verdicts = judge(windows, ours, explained, known)
-    problems = find_problems(windows_details, our_details, verdicts)
+    problems += more_problems + find_problems(windows_details, our_details, verdicts)
+    if args.screenshot and not (args.report.parent / args.screenshot).is_file():
+        problems.append("The screenshot is missing.")
 
     names = [n for n in dict.fromkeys([*windows_details, *our_details]) if n != "finished"]
-    details = [[LABELS.get(n, n), windows_details.get(n, ""), our_details.get(n, "")] for n in names]
+    details = [[plain(LABELS.get(n, n)), plain(windows_details.get(n, "")), plain(our_details.get(n, ""))]
+               for n in names]
     source = "Compared on %s. Commit: `%s`.%s" % (
         datetime.datetime.now(datetime.timezone.utc).strftime("%d %B %Y at %H:%M UTC"),
         args.commit, " [The run on GitHub](%s)." % args.run if args.run else "")
-    pathlib.Path(args.report).write_text(
-        write_report(windows, ours, details, explained, known, verdicts, problems, source, args.screenshot),
-        encoding="utf-8")
+    parts = (windows, ours, details, explained, known, verdicts, problems, source)
+    args.report.write_text(write_report(*parts, args.screenshot), encoding="utf-8")
+    if args.summary:
+        with args.summary.open("a", encoding="utf-8") as summary:
+            summary.write(write_report(*parts, None))
 
     for case, verdict in verdicts.items():
         if verdict != SAME:
             print("%s: %s\n    Windows: %s\n    %s: %s" % (case, verdict, windows.get(case), NAME, ours.get(case)))
-    print("compare: %s, %d cases. %s" % ("FAIL" if problems else "PASS", len(verdicts), " ".join(problems)))
+    print(" ".join(["compare: %s, %d cases." % ("FAIL" if problems else "PASS", len(verdicts)), *problems]))
     return 1 if problems else 0
 
 

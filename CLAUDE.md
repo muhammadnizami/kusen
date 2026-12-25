@@ -23,7 +23,7 @@ The FSD section, tests, code and documentation are finished, the tests give the 
 
 ## Commands
 
-- Check before pushing: `python tools/guard.py`
+- Check before pushing: `python tools/guard.py` (the staged files and all of the history)
 - Test the tools: `cd tools && python -m unittest`
 - Compare Windows and Kusen: push the branch. GitHub runs the probe on Windows and in the virtual machine, and the `comparison` artifact of the run holds the report and screenshot.
 - The same on a Debian 13 machine, as root: `image/build.sh build/image`, then `tools/run_vm.py`, then `tools/compare.py`. Each explains its options with `--help`.
@@ -32,4 +32,4 @@ The FSD section, tests, code and documentation are finished, the tests give the 
 
 1. Add it in `tests/conformance/src/cases.rs`, and explain it in `cases.json`.
 2. Push, and read what Windows did. Do not guess.
-3. If Kusen differs, open a work item and list the case in `known-differences.json` with Kusen's answer, the reason and a link to the work item.
+3. If Kusen differs, open a work item and list the case in `known-differences.json` with both answers, the reason and a link to the work item.

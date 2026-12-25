@@ -27,12 +27,14 @@ grep -v '^#' /run/output > /run/results
 count=$(wc -l < /run/results)
 kernel="Linux $(uname -r)"
 wine=$("${as_user[@]}" wine --version)
+network=$(ls /sys/class/net | grep -vx lo | paste -sd' ')
 
 {
   echo "# system = $PRETTY_NAME"
   echo "# probe = $(sha256sum < $job/program.exe | cut -d' ' -f1)"
   echo "# kernel = $kernel"
   echo "# wine = $wine"
+  echo "# network = ${network:-none}"
   cat /run/output
 } > $port
 
