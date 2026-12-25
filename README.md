@@ -1,0 +1,38 @@
+# Kusen
+
+A free operating system that runs Windows programs. It combines the Linux kernel, [Wine](https://www.winehq.org/) and a Windows-style desktop of its own. *Kusen* is Indonesian for "window frame".
+
+**Status: milestone 0, foundations. There is nothing to install yet.**
+
+| Where | What |
+|---|---|
+| [kusen-docs](https://github.com/muhammadnizami/kusen-docs) | Plans, specifications, decisions and test reports |
+| [kusen-skills](https://github.com/muhammadnizami/kusen-skills) | Claude Code skills used to build Kusen |
+| [Issues](https://github.com/muhammadnizami/kusen/issues) | Work items for all three repositories |
+
+## In this repository
+
+| Folder | Purpose |
+|---|---|
+| `branding/` | The name and logo, in one file, so a fork can rename the system with one edit |
+| `tools/` | Scripts that check, build and test |
+| `.githooks/` | Runs the safety check before each push |
+
+After cloning, turn on the safety check once:
+
+```
+git config core.hooksPath .githooks
+```
+
+It stops a push that contains passwords, personal email addresses, Microsoft files or program binaries. The same check runs on GitHub.
+
+## Ground rules
+
+- No Microsoft files, and no code copied from Windows or taken from disassembling it. The [full rules](https://github.com/muhammadnizami/kusen-docs/blob/main/docs/05-ground-rules.md) apply to every contribution.
+- Most of the code here is written by an AI, Claude, directed by a person. Wine does not accept AI-written code, so please do not send code from this repository to Wine.
+
+## Licence
+
+[MIT](LICENSE): use it, change it, rename it, sell it. Linux, Wine and other bundled software keep their own licences.
+
+Kusen is not affiliated with or endorsed by Microsoft. Windows is a trademark of the Microsoft group of companies.

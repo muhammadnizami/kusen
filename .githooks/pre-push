@@ -1,0 +1,7 @@
+#!/bin/sh
+# Runs the guard before every push. Enable once per clone:
+#   git config core.hooksPath .githooks              (this repository)
+#   git config core.hooksPath ../kusen/.githooks     (kusen-docs, kusen-skills)
+guard="$(dirname "$0")/../tools/guard.py"
+if command -v python3 >/dev/null 2>&1 && python3 -c '' 2>/dev/null; then exec python3 "$guard"; fi
+exec python "$guard"
