@@ -61,7 +61,7 @@ fn paths(emit: Emit) {
 }
 
 fn files(emit: Emit) {
-    let root = std::env::temp_dir().join(format!("kusen-probe-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("probe-{}", std::process::id()));
     std::fs::create_dir(&root).expect("cannot create the test folder");
     let at = |name: &str| wide(root.join(name).to_str().expect("the test folder has an unusual name"));
     // Opens a file nobody else may use meanwhile. Returns the handle and the
@@ -113,7 +113,7 @@ fn files(emit: Emit) {
 }
 
 fn strings(emit: Emit) {
-    let ordinal = unsafe { CompareStringOrdinal(wide("KUSEN").as_ptr(), -1, wide("kusen").as_ptr(), -1, 1) };
+    let ordinal = unsafe { CompareStringOrdinal(wide("WINDOW").as_ptr(), -1, wide("window").as_ptr(), -1, 1) };
     emit("string.equal_ignoring_case", format!("{ordinal}"));
 
     // A plain insertion sort: the library's sort may stop the program if the
@@ -187,22 +187,22 @@ fn memory(emit: Emit) {
 }
 
 fn modules(emit: Emit) {
-    let library = unsafe { LoadLibraryW(wide("kusen-no-such-library.dll").as_ptr()) };
+    let library = unsafe { LoadLibraryW(wide("no-such-library.dll").as_ptr()) };
     emit("module.load_missing", if library.is_null() { error() } else { "ok".into() });
     let kernel = unsafe { GetModuleHandleW(wide("kernel32.dll").as_ptr()) };
-    let function = unsafe { GetProcAddress(kernel, c"KusenNoSuchFunction".as_ptr() as *const u8) };
+    let function = unsafe { GetProcAddress(kernel, c"NoSuchFunction".as_ptr() as *const u8) };
     emit("module.missing_function", if function.is_null() { error() } else { "ok".into() });
 }
 
 fn environment(emit: Emit) {
     unsafe {
-        SetEnvironmentVariableW(wide("KUSEN_PROBE").as_ptr(), wide("window").as_ptr());
+        SetEnvironmentVariableW(wide("PROBE_SET").as_ptr(), wide("window").as_ptr());
         let mut buffer = [0u16; 64];
-        let length = ExpandEnvironmentStringsW(wide("%KUSEN_PROBE%-%KUSEN_MISSING%").as_ptr(), buffer.as_mut_ptr(), 64);
+        let length = ExpandEnvironmentStringsW(wide("%PROBE_SET%-%PROBE_NOT_SET%").as_ptr(), buffer.as_mut_ptr(), 64);
         emit("environment.expand", format!("{} ({length})", text(&buffer[..(length as usize).saturating_sub(1)])));
-        let missing = GetEnvironmentVariableW(wide("KUSEN_MISSING").as_ptr(), buffer.as_mut_ptr(), 64);
+        let missing = GetEnvironmentVariableW(wide("PROBE_NOT_SET").as_ptr(), buffer.as_mut_ptr(), 64);
         emit("environment.read_missing", if missing == 0 { error() } else { "ok".into() });
-        let needed = GetEnvironmentVariableW(wide("KUSEN_PROBE").as_ptr(), buffer.as_mut_ptr(), 3);
+        let needed = GetEnvironmentVariableW(wide("PROBE_SET").as_ptr(), buffer.as_mut_ptr(), 3);
         emit("environment.buffer_too_small", format!("needs {needed}"));
     }
 }

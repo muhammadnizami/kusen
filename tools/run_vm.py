@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runs one Windows program in the Kusen virtual machine and collects its output.
+"""Runs one Windows program in the test virtual machine and collects its output.
 
 Needs the image from image/build.sh, QEMU and mke2fs. The machine has no network
 and the image is not changed. Writes results.txt and screen.png to --out.
@@ -109,7 +109,10 @@ def main():
         if status is not None:
             time.sleep(1)  # let the screen catch up
             photograph(out / "qmp", out / "screen.png")
-            machine.wait(60)
+            try:
+                machine.wait(60)
+            except subprocess.TimeoutExpired:
+                print("run_vm: the machine did not switch itself off")
     finally:
         if machine.poll() is None:
             machine.kill()

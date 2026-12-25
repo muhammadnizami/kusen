@@ -1,8 +1,8 @@
-//! The Kusen probe calls Windows API functions and prints what happened, one
-//! line per case: `group.case = value`.
+//! The probe calls Windows API functions and prints what happened, one line
+//! per case: `group.case = value`.
 //!
 //! It never says pass or fail. `tools/compare.py` does that, by comparing a run
-//! on real Windows with a run on Kusen. Specification: FSD 001 in kusen-docs.
+//! on real Windows with a run on our system. Specification: FSD 001 in kusen-docs.
 //!
 //! Usage: probe.exe [RESULTS-FILE]
 
