@@ -29,7 +29,6 @@ END
 brand id > "$root/etc/hostname"
 chroot "$root" useradd --create-home --shell /bin/bash user
 chroot "$root" systemctl enable --quiet test-run.service
-chroot "$root" systemctl mask --quiet getty@tty1.service
 
 cp "$root"/boot/vmlinuz-* "$out/vmlinuz"
 cp "$root"/boot/initrd.img-* "$out/initrd.img"

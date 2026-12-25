@@ -6,6 +6,7 @@ Specification: FSD 001 in kusen-docs. Exit code 0 = pass, 1 = fail.
 import argparse
 import datetime
 import json
+import os
 import pathlib
 import re
 import sys
@@ -131,7 +132,7 @@ def table(header, rows):
     return lines + ["| %s |" % " | ".join(row) for row in rows]
 
 
-def write_report(windows, ours, details, explained, known, verdicts, problems, source, screenshot):
+def write_report(windows, ours, details, explained, known, verdicts, problems, source, output):
     header = ("Case", "What was tried", "Windows", NAME, "Result")
 
     def row(case, result):
@@ -149,6 +150,7 @@ def write_report(windows, ours, details, explained, known, verdicts, problems, s
         source, "",
         *table(("", "Windows", NAME), details), "",
         "The two Windows versions may differ, because %s chooses which version it shows to programs." % NAME, "",
+        output, "",
         "## Differences", "",
     ]
     if different:
@@ -157,13 +159,6 @@ def write_report(windows, ours, details, explained, known, verdicts, problems, s
             for case in different])
     else:
         lines.append("None.")
-    if screenshot:
-        lines += ["", "## Screenshot", "",
-                  "The %s virtual machine at the end of the run. Its text screen cannot draw every letter, "
-                  "so the table below has the exact answers." % NAME, "",
-                  "![Screen of the %s virtual machine](%s)" % (NAME, screenshot)]
-    else:
-        lines += ["", "The screenshot is not shown here. The full report has it."]
     lines += ["", "## All cases", "",
               *table(header, [row(case, SAME if verdict == SAME else "see Differences")
                               for case, verdict in verdicts.items()])]
@@ -176,10 +171,9 @@ def main():
     parser.add_argument("--windows", required=True, help="results from real Windows")
     parser.add_argument("--ours", required=True, help="results from our system")
     parser.add_argument("--report", required=True, type=pathlib.Path, help="Markdown report to write")
-    parser.add_argument("--summary", type=pathlib.Path, help="add the report without its picture to this file")
+    parser.add_argument("--summary", type=pathlib.Path, help="also add the report to this file, for the page of a GitHub run")
     parser.add_argument("--cases", default=folder / "cases.json")
     parser.add_argument("--known", default=folder / "known-differences.json")
-    parser.add_argument("--screenshot", help="picture to show, as a path next to the report")
     parser.add_argument("--commit", default="unknown", help="commit that was tested")
     parser.add_argument("--run", help="web address of the run")
     args = parser.parse_args()
@@ -193,8 +187,6 @@ def main():
     our_details, ours, more_problems = read_results(args.ours, NAME)
     verdicts = judge(windows, ours, explained, known)
     problems += more_problems + find_problems(windows_details, our_details, verdicts)
-    if args.screenshot and not (args.report.parent / args.screenshot).is_file():
-        problems.append("The screenshot is missing.")
 
     names = [n for n in dict.fromkeys([*windows_details, *our_details]) if n != "finished"]
     details = [[plain(LABELS.get(n, n)), plain(windows_details.get(n, "")), plain(our_details.get(n, ""))]
@@ -203,10 +195,13 @@ def main():
         datetime.datetime.now(datetime.timezone.utc).strftime("%d %B %Y at %H:%M UTC"),
         args.commit, " [The run on GitHub](%s)." % args.run if args.run else "")
     parts = (windows, ours, details, explained, known, verdicts, problems, source)
-    args.report.write_text(write_report(*parts, args.screenshot), encoding="utf-8")
+    links = [os.path.relpath(file, str(args.report.parent)).replace(os.sep, "/") for file in (args.windows, args.ours)]
+    output = "The complete output of each system: [Windows](%s) and [%s](%s)." % (links[0], NAME, links[1])
+    args.report.write_text(write_report(*parts, output), encoding="utf-8")
     if args.summary:
         with args.summary.open("a", encoding="utf-8") as summary:
-            summary.write(write_report(*parts, None))
+            summary.write(write_report(*parts, "The full report and the complete output of each system are in the "
+                                               "file `comparison` at the bottom of this page."))
 
     for case, verdict in verdicts.items():
         if verdict != SAME:

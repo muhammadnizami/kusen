@@ -65,8 +65,8 @@ class CommandLine(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.folder = pathlib.Path(folder.name)
-        self.report = self.folder / "report.md"
-        self.write("screen.png", "a picture")
+        self.report = self.folder / "report" / "README.md"
+        self.report.parent.mkdir()
 
     def write(self, name, content):
         (self.folder / name).write_bytes(content.encode("utf-8"))
@@ -79,8 +79,8 @@ class CommandLine(unittest.TestCase):
         self.write("known.json", json.dumps(known or {}))
         done = subprocess.run(
             [sys.executable, compare.__file__, "--windows", "windows.txt", "--ours", "ours.txt",
-             "--cases", "cases.json", "--known", "known.json", "--report", "report.md",
-             "--summary", "summary.md", "--screenshot", "screen.png"],
+             "--cases", "cases.json", "--known", "known.json", "--report", "report/README.md",
+             "--summary", "summary.md"],
             cwd=str(self.folder), env={**os.environ, "PYTHONIOENCODING": "ascii"},
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         report = self.report.read_text(encoding="utf-8") if self.report.exists() else ""
@@ -96,20 +96,26 @@ class CommandLine(unittest.TestCase):
         code, report, _ = self.compare(WINDOWS, GOOD)
         self.assertEqual(code, 0)
         self.assertIn("**PASS.** 2 of 2", report)
-        self.assertIn("(screen.png)", report)
 
     def test_c6_report_explains_a_difference(self):
         self.assertFails(WINDOWS, GOOD.replace("error 2", "error 32"), "1 of 2", "`a.two`",
                          r"Use / instead of \\, and \*more\*", "`error 2` (file not found)",
                          "`error 32` (in use by another program)")
 
-    def test_summary_has_no_picture_and_keeps_what_was_there(self):
-        self.write("summary.md", "before\n")
-        self.compare(WINDOWS, GOOD)
-        summary = (self.folder / "summary.md").read_text(encoding="utf-8")
-        self.assertTrue(summary.startswith("before\n# Comparison"))
-        self.assertNotIn("screen.png", summary)
-        self.assertIn("The screenshot is not shown here", summary)
+    def test_c6_report_links_the_complete_output_of_both_systems(self):
+        report = self.compare(WINDOWS, GOOD)[1]
+        for name, output in (("Windows", WINDOWS), (compare.NAME, GOOD)):
+            link = report.partition("[%s](" % name)[2].partition(")")[0]
+            self.assertEqual((self.report.parent / link).read_bytes().decode(), output)
+
+    def test_summary_keeps_what_was_there_and_says_where_the_full_report_is(self):
+        for ours in (GOOD, GOOD.replace("error 2", "error 3")):
+            self.write("summary.md", "before\n")
+            self.compare(WINDOWS, ours)
+            summary = (self.folder / "summary.md").read_text(encoding="utf-8")
+            self.assertTrue(summary.startswith("before\n# Comparison"))
+            self.assertIn("in the file `comparison`", summary)
+            self.assertNotIn(".txt)", summary)
 
     def test_c1_different_program_files_fail(self):
         self.assertFails(WINDOWS, GOOD.replace("probe = 1", "probe = 2"), "same program file")
@@ -143,14 +149,11 @@ class CommandLine(unittest.TestCase):
             self.assertFails(WINDOWS, GOOD.replace("error 2", "error 2" + hidden), "1 of 2")
         self.assertFails(WINDOWS, GOOD.replace("error 2", "error 2 "), "(with a space at its start or end)")
 
-    def test_missing_screenshot_fails(self):
-        (self.folder / "screen.png").unlink()
-        self.assertFails(WINDOWS, GOOD, "The screenshot is missing.")
-
     def test_no_old_report_is_left_after_an_error(self):
         self.report.write_text("**PASS.**", encoding="utf-8")
         self.write("cases.json", "{")
-        subprocess.run([sys.executable, compare.__file__, "--windows", "none", "--ours", "none", "--report", "report.md"],
+        subprocess.run([sys.executable, compare.__file__, "--windows", "none", "--ours", "none",
+                        "--report", "report/README.md"],
                        cwd=str(self.folder), stderr=subprocess.DEVNULL)
         self.assertFalse(self.report.exists())
 

@@ -25,7 +25,7 @@ The FSD section, tests, code and documentation are finished, the tests give the 
 
 - Check before pushing: `python tools/guard.py` (the staged files and the history of the branch)
 - Test the tools: `cd tools && python -m unittest`
-- Compare Windows and Kusen: push the branch. GitHub runs the probe on Windows and in the virtual machine, and the `comparison` artifact of the run holds the report and screenshot.
+- Compare Windows and Kusen: push the branch. GitHub runs the probe on Windows and in the virtual machine, and the `comparison` artifact of the run holds the report and the complete output of both systems.
 - The same on a Debian 13 machine, as root: `image/build.sh build/image`, then `tools/run_vm.py`, then `tools/compare.py`. Each explains its options with `--help`.
 
 ## Adding a case to the probe

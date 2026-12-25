@@ -1,18 +1,15 @@
 #!/bin/bash
 # Runs program.exe from the job disk with Wine and reports to the host.
 #
-# The results go to the second serial port. The screen shows a summary, which
-# the host photographs before the machine switches itself off.
+# The results go to the second serial port.
 job=/run/job
 port=/dev/ttyS1
-rows=42
 # Without its crash handler (winedbg), Wine passes on how a crashed program ended.
 # With it, a crash sometimes looks like a normal end.
 as_user=(runuser -u user -- env HOME=/home/user WINEDEBUG=-all WINEDLLOVERRIDES='mscoree,mshtml=;winedbg.exe=d')
 
 finish() {
   printf '\nRUN-END %s\n' "$1" > $port
-  sleep 8
   exit
 }
 
@@ -25,28 +22,14 @@ limit=$(cat $job/limit)
 
 timeout --kill-after=10 "$limit" "${as_user[@]}" wine $job/program.exe > /run/output
 status=$?
-grep -v '^#' /run/output > /run/results
-count=$(wc -l < /run/results)
-kernel="Linux $(uname -r)"
-wine=$("${as_user[@]}" wine --version)
 network=$(ls /sys/class/net | grep -vx lo | paste -sd' ')
 
 {
   echo "# system = $PRETTY_NAME"
   echo "# probe = $(sha256sum < $job/program.exe | cut -d' ' -f1)"
-  echo "# kernel = $kernel"
-  echo "# wine = $wine"
+  echo "# kernel = Linux $(uname -r)"
+  echo "# wine = $("${as_user[@]}" wine --version)"
   echo "# network = ${network:-none}"
   cat /run/output
 } > $port
-
-{
-  printf '\033[2J\033[H\033[?25l\n'
-  echo "  $PRETTY_NAME, $kernel, $wine"
-  echo
-  echo "  A Windows program ran here. It ended with status $status and reported $count results."
-  echo
-  head -n $rows /run/results | sed 's/^/    /'
-  if [ "$count" -gt $rows ]; then echo "    ... and $((count - rows)) more"; fi
-} > /dev/tty1
 finish $status
