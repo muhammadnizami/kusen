@@ -6,7 +6,6 @@ Specification: FSD 001 in kusen-docs. Exit code 0 = pass, 1 = fail.
 import argparse
 import datetime
 import json
-import os
 import pathlib
 import re
 import sys
@@ -32,6 +31,7 @@ LABELS = {
     "network": "Network connection",
 }
 REQUIRED = ("system", "version", "probe")
+REQUIRED_OURS = (*REQUIRED, "kernel", "wine")
 ERRORS = {
     2: "file not found", 3: "folder not found", 5: "access denied",
     18: "no more files", 32: "in use by another program", 80: "file exists",
@@ -45,7 +45,7 @@ def read_results(path, system):
     """Returns the '# name = value' details, the 'case = value' results and the problems."""
     details, results, problems = {}, {}, []
     # Not splitlines(): it also splits at characters that can be part of an answer.
-    lines = pathlib.Path(path).read_bytes().decode("utf-8", "replace").split("\n")
+    lines = path.read_bytes().decode("utf-8", "surrogateescape").split("\n")  # keeps damaged bytes apart
     for number, line in enumerate(lines, 1):
         name, separator, value = line.partition(" = ")
         target = results
@@ -95,7 +95,7 @@ def find_problems(windows_details, our_details, verdicts):
         # An exit code alone is not enough: Linux keeps only its last byte.
         if "finished" not in details:
             problems.append("The test program did not reach its end on %s." % name)
-        missing = [LABELS[item] for item in REQUIRED if not details.get(item)]
+        missing = [LABELS[item] for item in (REQUIRED if is_windows else REQUIRED_OURS) if not details.get(item)]
         if missing:
             problems.append("The results from %s do not say: %s." % (name, ", ".join(missing)))
     if windows_details.get("probe") != our_details.get("probe"):
@@ -170,7 +170,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--windows", required=True, help="results from real Windows")
     parser.add_argument("--ours", required=True, help="results from our system")
-    parser.add_argument("--report", required=True, type=pathlib.Path, help="Markdown report to write")
+    parser.add_argument("--report", required=True, type=pathlib.Path, help="Markdown report to write. The results are saved next to it")
     parser.add_argument("--summary", type=pathlib.Path, help="also add the report to this file, for the page of a GitHub run")
     parser.add_argument("--cases", default=folder / "cases.json")
     parser.add_argument("--known", default=folder / "known-differences.json")
@@ -180,11 +180,16 @@ def main():
     sys.stdout.reconfigure(errors="backslashreplace")  # not every console can print every answer
     if args.report.exists():
         args.report.unlink()  # so that no old report is left if something goes wrong
+    # The comparison reads these copies, so the report links to exactly what was compared.
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    windows_file, our_file = args.report.parent / "windows.txt", args.report.parent / "ours.txt"
+    for given, saved in ((args.windows, windows_file), (args.ours, our_file)):
+        saved.write_bytes(pathlib.Path(given).read_bytes())
 
     explained = json.loads(pathlib.Path(args.cases).read_text(encoding="utf-8"))
     known = json.loads(pathlib.Path(args.known).read_text(encoding="utf-8"))
-    windows_details, windows, problems = read_results(args.windows, "Windows")
-    our_details, ours, more_problems = read_results(args.ours, NAME)
+    windows_details, windows, problems = read_results(windows_file, "Windows")
+    our_details, ours, more_problems = read_results(our_file, NAME)
     verdicts = judge(windows, ours, explained, known)
     problems += more_problems + find_problems(windows_details, our_details, verdicts)
 
@@ -195,11 +200,10 @@ def main():
         datetime.datetime.now(datetime.timezone.utc).strftime("%d %B %Y at %H:%M UTC"),
         args.commit, " [The run on GitHub](%s)." % args.run if args.run else "")
     parts = (windows, ours, details, explained, known, verdicts, problems, source)
-    links = [os.path.relpath(file, str(args.report.parent)).replace(os.sep, "/") for file in (args.windows, args.ours)]
-    output = "The complete output of each system: [Windows](%s) and [%s](%s)." % (links[0], NAME, links[1])
-    args.report.write_text(write_report(*parts, output), encoding="utf-8")
+    output = "The complete output of each system: [Windows](%s) and [%s](%s)." % (windows_file.name, NAME, our_file.name)
+    args.report.write_text(write_report(*parts, output), encoding="utf-8", errors="backslashreplace")
     if args.summary:
-        with args.summary.open("a", encoding="utf-8") as summary:
+        with args.summary.open("a", encoding="utf-8", errors="backslashreplace") as summary:
             summary.write(write_report(*parts, "The full report and the complete output of each system are in the "
                                                "file `comparison` at the bottom of this page."))
 

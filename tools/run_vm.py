@@ -54,7 +54,7 @@ def machine_command(image, job, out):
 
 def read_port(log):
     """Returns the text the machine sent, and its closing status if it has ended."""
-    text = log.read_bytes().decode("utf-8", "replace") if log.exists() else ""
+    text = log.read_bytes().decode("utf-8", "surrogateescape") if log.exists() else ""
     body = text.partition("RUN-BEGIN\n")[2]
     end = re.search(r"^RUN-END (\S+)$", body, re.M)
     return (body[:end.start()].strip("\n") + "\n", end.group(1)) if end else (body, None)
@@ -86,15 +86,15 @@ def run(command, out, limit):
         deadline = time.time() + START_SECONDS + limit
         while read_port(port)[1] is None and machine.poll() is None and time.time() < deadline:
             time.sleep(PAUSE_SECONDS)
-        if read_port(port)[1] is not None:
-            machine.wait(STOP_SECONDS)
+        if read_port(port)[1] is not None and machine.wait(STOP_SECONDS) != 0:
+            problem = "the virtual machine ended with an error"
     except subprocess.TimeoutExpired:
         problem = "the virtual machine did not switch itself off"
     finally:
         machine.kill()
         machine.wait()
     results, status = read_port(port)
-    (out / "results.txt").write_bytes(results.encode("utf-8"))
+    (out / "results.txt").write_bytes(results.encode("utf-8", "surrogateescape"))
     return explain(status, results, limit) or problem
 
 

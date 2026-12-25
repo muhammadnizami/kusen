@@ -2,6 +2,7 @@
 import pathlib
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -12,22 +13,24 @@ DONE = "RUN-BEGIN\na = 1\n# finished\n\nRUN-END 0\n"
 
 
 class Run(unittest.TestCase):
-    def run_machine(self, sent, then=""):
+    def run_machine(self, sent, then="", earlier=""):
         """Sends the text, runs the Python code in 'then', and returns the outcome and the results."""
         with tempfile.TemporaryDirectory() as folder:
             out = pathlib.Path(folder)
             (out / "results.txt").write_text("a.old = result\n")
-            script = "import time; open(%r, 'wb').write(%r); %s" % (str(out / "port.log"), sent.encode(), then)
+            (out / "port.log").write_bytes(earlier.encode())
+            send = "open(%r, 'wb').write(%r)" % (str(out / "port.log"), sent.encode("utf-8", "surrogateescape"))
+            script = "import time; %s; %s" % (send if sent else "pass", then)
             with mock.patch.multiple(run_vm, START_SECONDS=2, STOP_SECONDS=1, PAUSE_SECONDS=0.05):
                 problem = run_vm.run([sys.executable, "-c", script], out, 1)
-            return problem, (out / "results.txt").read_bytes().decode()
+            return problem, (out / "results.txt").read_bytes().decode("utf-8", "surrogateescape")
 
     def test_normal_end(self):
         self.assertEqual(self.run_machine("noise\nRUN-BEGIN\na = 1\nb = 2\n# finished\n\nRUN-END 0\n"),
                          (None, "a = 1\nb = 2\n# finished\n"))
 
     def test_answers_are_not_changed(self):
-        self.assertEqual(self.run_machine("RUN-BEGIN\na = 1\r\n\nRUN-END 0\n")[1], "a = 1\r\n")
+        self.assertEqual(self.run_machine("RUN-BEGIN\na = 1\r\nb = \udcff\n\nRUN-END 0\n")[1], "a = 1\r\nb = \udcff\n")
 
     def test_c7_program_that_never_ends(self):
         self.assertIn("did not end within 1 seconds", self.run_machine("RUN-BEGIN\na = 1\n\nRUN-END 124\n")[0])
@@ -40,7 +43,9 @@ class Run(unittest.TestCase):
             self.assertIn("crashed or failed", self.run_machine("RUN-BEGIN\n%s\nRUN-END 0\n" % sent)[0])
 
     def test_machine_that_hangs(self):
+        start = time.time()
         self.assertIn("stopped or hung", self.run_machine("RUN-BEGIN\na = 1\n", "time.sleep(60)")[0])
+        self.assertLess(time.time() - start, 30)
 
     def test_machine_that_stops_early(self):
         problem, results = self.run_machine("RUN-BEGIN\na = 1\n")
@@ -52,12 +57,21 @@ class Run(unittest.TestCase):
         self.assertIn("stopped or hung", problem)
         self.assertEqual(results, "")
 
+    def test_results_of_an_earlier_run_do_not_count(self):
+        problem, results = self.run_machine("", earlier=DONE)
+        self.assertIn("stopped or hung", problem)
+        self.assertEqual(results, "")
+
+    def test_machine_that_ends_with_an_error(self):
+        self.assertIn("ended with an error", self.run_machine(DONE, "raise SystemExit(3)")[0])
+
     def test_machine_that_does_not_switch_off(self):
         self.assertIn("did not switch itself off", self.run_machine(DONE, "time.sleep(60)")[0])
 
     def test_machine_has_no_network_and_does_not_change_the_image(self):
         command = run_vm.machine_command(pathlib.Path("image"), pathlib.Path("job"), pathlib.Path("out"))
         self.assertEqual(command[command.index("-nic") + 1], "none")
+        self.assertIn("-no-reboot", command)
         self.assertEqual([part for part in command if part.startswith("file=") and "snapshot=on" not in part
                           and "readonly=on" not in part], [])
 

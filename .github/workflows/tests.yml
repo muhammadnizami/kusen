@@ -75,8 +75,7 @@ jobs:
         run: python3 tools/run_vm.py --image build/image --program out/probe.exe --out out/vm
       - name: Compare with Windows
         run: |
-          mkdir out/report && cp out/windows.txt out/report/windows.txt && cp out/vm/results.txt out/report/ours.txt
-          python3 tools/compare.py --windows out/report/windows.txt --ours out/report/ours.txt \
+          python3 tools/compare.py --windows out/windows.txt --ours out/vm/results.txt \
             --report out/report/README.md --summary "$GITHUB_STEP_SUMMARY" \
             --commit "$GITHUB_SHA" --run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
       - name: A program that hangs or crashes is reported

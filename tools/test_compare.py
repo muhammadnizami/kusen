@@ -14,9 +14,9 @@ EXPLAINED = {"a.one": "First thing", "a.two": "Use / instead of \\, and *more*"}
 RESULTS = {"a.one": "ok", "a.two": "error 2"}
 KNOWN = {"a.two": {"windows": "error 2", "ours": "error 3", "reason": "Not built yet."}}
 WINDOWS = "# system = Windows 11\n# version = 10\n# probe = 1\na.one = ok\na.two = error 2\n# finished\n"
-GOOD = WINDOWS.replace("Windows 11", "Ours\n# network = none")
+GOOD = WINDOWS.replace("Windows 11", "Ours\n# kernel = K\n# wine = W\n# network = none")
 DETAILS = {"version": "10", "probe": "1", "finished": ""}
-OUR_DETAILS = {"system": "Ours", "network": "none", **DETAILS}
+OUR_DETAILS = {"system": "Ours", "kernel": "K", "wine": "W", "network": "none", **DETAILS}
 
 
 class Judge(unittest.TestCase):
@@ -66,10 +66,9 @@ class CommandLine(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.folder = pathlib.Path(folder.name)
         self.report = self.folder / "report" / "README.md"
-        self.report.parent.mkdir()
 
     def write(self, name, content):
-        (self.folder / name).write_bytes(content.encode("utf-8"))
+        (self.folder / name).write_bytes(content.encode("utf-8", "surrogateescape"))
 
     def compare(self, windows, ours, known=None):
         """Returns the exit code, the report and what was printed."""
@@ -108,6 +107,15 @@ class CommandLine(unittest.TestCase):
             link = report.partition("[%s](" % name)[2].partition(")")[0]
             self.assertEqual((self.report.parent / link).read_bytes().decode(), output)
 
+    def test_results_of_an_earlier_run_do_not_count(self):
+        self.assertEqual(self.compare(WINDOWS, GOOD)[0], 0)
+        self.assertFails(WINDOWS, GOOD.replace("error 2", "error 3"), "1 of 2")
+        self.assertIn("error 3", (self.report.parent / "ours.txt").read_text(encoding="utf-8"))
+        (self.folder / "ours.txt").unlink()
+        done = subprocess.run([sys.executable, compare.__file__, "--windows", "windows.txt", "--ours", "ours.txt",
+                               "--report", "report/README.md"], cwd=str(self.folder), stderr=subprocess.DEVNULL)
+        self.assertEqual((done.returncode, self.report.exists()), (1, False))
+
     def test_summary_keeps_what_was_there_and_says_where_the_full_report_is(self):
         for ours in (GOOD, GOOD.replace("error 2", "error 3")):
             self.write("summary.md", "before\n")
@@ -123,7 +131,8 @@ class CommandLine(unittest.TestCase):
     def test_results_must_say_where_they_come_from(self):
         for line, label in (("# probe = 1\n", "Test program"), ("# version = 10\n", "Windows version")):
             self.assertFails(WINDOWS.replace(line, ""), GOOD.replace(line, ""), "from Windows do not say: " + label)
-        self.assertFails(WINDOWS, GOOD.replace("# system = Ours\n", ""), "do not say: System")
+        for line, label in (("# system = Ours\n", "System"), ("# kernel = K\n", "Kernel"), ("# wine = W\n", "Wine")):
+            self.assertFails(WINDOWS, GOOD.replace(line, ""), "do not say: " + label)
 
     def test_c8_results_from_the_wrong_system_fail(self):
         self.assertFails(GOOD, GOOD, "The results given as Windows come from another system: Ours.")
@@ -141,15 +150,19 @@ class CommandLine(unittest.TestCase):
         self.assertFails("", "", "Cases that need attention: 2.")
 
     def test_damaged_results_fail_with_a_report(self):
-        self.assertFails(WINDOWS, GOOD + "a.one = ok\n", "Line 8 from %s repeats `a.one`." % compare.NAME)
-        self.assertFails(WINDOWS, GOOD + "nonsense\n", "Line 8 from %s is not a result." % compare.NAME)
+        self.assertFails(WINDOWS, GOOD + "a.one = ok\n", "Line 10 from %s repeats `a.one`." % compare.NAME)
+        self.assertFails(WINDOWS, GOOD + "nonsense\n", "Line 10 from %s is not a result." % compare.NAME)
 
     def test_invisible_characters_count(self):
         for hidden in ("\f", "\r", "\x1c", "\u2028", "\u00a0", " "):
             self.assertFails(WINDOWS, GOOD.replace("error 2", "error 2" + hidden), "1 of 2")
         self.assertFails(WINDOWS, GOOD.replace("error 2", "error 2 "), "(with a space at its start or end)")
 
+    def test_different_damaged_bytes_are_not_the_same(self):
+        self.assertFails(WINDOWS.replace("error 2", "\udcff"), GOOD.replace("error 2", "\udcfe"), "1 of 2", r"`\udcfe`")
+
     def test_no_old_report_is_left_after_an_error(self):
+        self.report.parent.mkdir()
         self.report.write_text("**PASS.**", encoding="utf-8")
         self.write("cases.json", "{")
         subprocess.run([sys.executable, compare.__file__, "--windows", "none", "--ours", "none",
