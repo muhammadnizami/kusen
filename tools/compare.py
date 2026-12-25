@@ -88,7 +88,7 @@ def write_report(windows, kusen, details, explained, known, verdicts, screenshot
     row = lambda case: [explained.get(case, case), show(windows.get(case)), show(kusen.get(case))]
     lines = [
         "# Comparison report: Windows and Kusen", "",
-        "**%s.** %d of %d cases behave the same. %d differ in a known way, and %d need attention."
+        "**%s.** %d of %d cases behave the same. Known differences: %d. Cases that need attention: %d."
         % ("PASS" if passed(verdicts) else "FAIL", counts[0], len(verdicts), counts[1], failing), "",
         "One test program ran on both systems. It tries small things that Windows programs do, "
         "such as opening a file that does not exist, and writes down what happened. "
