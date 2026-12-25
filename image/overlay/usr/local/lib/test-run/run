@@ -6,7 +6,9 @@
 job=/run/job
 port=/dev/ttyS1
 rows=42
-as_user=(runuser -u user -- env HOME=/home/user WINEDEBUG=-all WINEDLLOVERRIDES='mscoree,mshtml=')
+# Without its crash handler (winedbg), Wine passes on how a crashed program ended.
+# With it, a crash sometimes looks like a normal end.
+as_user=(runuser -u user -- env HOME=/home/user WINEDEBUG=-all WINEDLLOVERRIDES='mscoree,mshtml=;winedbg.exe=d')
 
 finish() {
   printf '\nRUN-END %s\n' "$1" > $port

@@ -22,6 +22,7 @@ def picture(rows):
 BLANK = picture([b"\0" * 64] * 64)
 ONE_LINE = picture([bytes([n]) * 64 for n in range(16)] + [b"\0" * 64] * 48)
 FULL = picture([bytes([n]) * 64 for n in range(64)])
+DONE = "RUN-BEGIN\na = 1\n# finished\n\nRUN-END 0\n"
 
 
 class Run(unittest.TestCase):
@@ -38,7 +39,8 @@ class Run(unittest.TestCase):
             return problem, (out / "results.txt").read_bytes().decode()
 
     def test_normal_end(self):
-        self.assertEqual(self.run_machine("noise\nRUN-BEGIN\na = 1\nb = 2\n\nRUN-END 0\n"), (None, "a = 1\nb = 2\n"))
+        self.assertEqual(self.run_machine("noise\nRUN-BEGIN\na = 1\nb = 2\n# finished\n\nRUN-END 0\n"),
+                         (None, "a = 1\nb = 2\n# finished\n"))
 
     def test_answers_are_not_changed(self):
         self.assertEqual(self.run_machine("RUN-BEGIN\na = 1\r\n\nRUN-END 0\n")[1], "a = 1\r\n")
@@ -48,6 +50,10 @@ class Run(unittest.TestCase):
 
     def test_c7_program_that_crashes(self):
         self.assertIn("crashed or failed", self.run_machine("RUN-BEGIN\n\nRUN-END 5\n")[0])
+
+    def test_c7_crash_that_looks_like_a_normal_end(self):
+        for sent in ("", "a = 1\n", "a = 1\n# finished\nmore\n"):
+            self.assertIn("crashed or failed", self.run_machine("RUN-BEGIN\n%s\nRUN-END 0\n" % sent)[0])
 
     def test_machine_that_hangs(self):
         self.assertIn("stopped or hung", self.run_machine("RUN-BEGIN\na = 1\n", "time.sleep(60)")[0])
@@ -63,16 +69,16 @@ class Run(unittest.TestCase):
         self.assertEqual(results, "")
 
     def test_machine_that_does_not_switch_off(self):
-        self.assertIn("did not switch itself off", self.run_machine("RUN-BEGIN\n\nRUN-END 0\n", "time.sleep(60)")[0])
+        self.assertIn("did not switch itself off", self.run_machine(DONE, "time.sleep(60)")[0])
 
     def test_no_screenshot(self):
         camera = mock.Mock(side_effect=OSError("no answer"))
         self.assertIn("no screenshot could be taken: no answer",
-                      self.run_machine("RUN-BEGIN\n\nRUN-END 0\n", camera=camera)[0])
+                      self.run_machine(DONE, camera=camera)[0])
 
     def test_blank_screenshot(self):
         for screen in (BLANK, ONE_LINE):
-            self.assertIn("screenshot is blank", self.run_machine("RUN-BEGIN\n\nRUN-END 0\n", screen=screen)[0])
+            self.assertIn("screenshot is blank", self.run_machine(DONE, screen=screen)[0])
 
 
 if __name__ == "__main__":

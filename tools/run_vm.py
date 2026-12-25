@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Runs one Windows program in the test virtual machine and collects its output.
+"""Runs one Windows test program in the test virtual machine and collects its output.
+
+The program must print "# finished" as its last line. Its exit status is not
+proof enough: a crash can look like a normal end.
 
 Needs the image from image/build.sh, QEMU and mke2fs. The machine has no network
 and the image is not changed. Writes results.txt and screen.png to --out.
@@ -22,6 +25,7 @@ import zlib
 START_SECONDS = 240  # for starting the machine, on top of the program's own limit
 STOP_SECONDS = 60
 PAUSE_SECONDS = 1
+LAST_LINE = "# finished"
 
 
 def make_job_disk(program, limit, out):
@@ -91,10 +95,12 @@ def is_blank(picture):
     return len({pixels[start:start + row] for start in range(0, len(pixels), row)}) < 20
 
 
-def explain(status, limit):
+def explain(status, results, limit):
     """Returns why the run failed, or None if the program ended normally."""
-    if status == "0":
+    if status == "0" and results.endswith("\n%s\n" % LAST_LINE):
         return None
+    if status == "0":
+        return "the program crashed or failed, its last line is missing"
     if status in ("124", "137"):
         return "the program did not end within %d seconds" % limit
     if status is None:
@@ -131,7 +137,7 @@ def run(command, out, limit):
         machine.wait()
     results, status = read_port(port)
     (out / "results.txt").write_bytes(results.encode("utf-8"))
-    return explain(status, limit) or ", and ".join(problems) or None
+    return explain(status, results, limit) or ", and ".join(problems) or None
 
 
 def main():
@@ -148,7 +154,7 @@ def main():
     if problem:
         print("run_vm: FAIL, %s" % problem)
         console = out / "console.log"
-        if console.exists():
+        if "virtual machine" in problem and console.exists():
             print("Last lines of the console:")
             print("\n".join(console.read_text("utf-8", "replace").splitlines()[-30:]))
         return 1
