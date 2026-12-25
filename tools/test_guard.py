@@ -25,6 +25,11 @@ class CheckFile(unittest.TestCase):
         found = guard.check_file("a.md", address.encode())
         self.assertEqual(found, ["line 1: contains an email address"])
 
+    def test_service_names_are_not_addresses(self):
+        self.assertEqual(guard.check_file("a.sh", b"systemctl mask getty@tty1.service\n"), [])
+        hidden = b"me" + b"@" + b"tty1.service.mail.test"
+        self.assertFinds("email address", "a.sh", hidden)
+
     def test_windows_program_under_any_name(self):
         self.assertFinds("Windows program", "notes.txt", b"MZ\x90\0")
         self.assertFinds("not allowed", "x.DLL", b"")

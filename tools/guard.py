@@ -22,7 +22,9 @@ ALLOWED_ADDRESSES = re.compile(
     r"(@users\.noreply\.github\.com|^noreply@(github|anthropic)\.com"
     r"|@example\.(com|org|net))$", re.I)
 # Bounded repeats: an unbounded pattern takes hours on one very long line.
-ADDRESS = re.compile(r"[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.){1,8}[A-Za-z]{2,24}")
+# Names such as getty@tty1.service are systemd units, not addresses.
+ADDRESS = re.compile(r"[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.){1,8}"
+                     r"(?!(?:service|socket|timer|target|mount)\b)[A-Za-z]{2,24}")
 SECRETS = {
     "private key": r"-----BEGIN [A-Z ]*PRIVATE KEY",
     "GitHub token": r"\b(gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})",

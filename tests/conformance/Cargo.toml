@@ -1,0 +1,10 @@
+[package]
+name = "kusen-probe"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "Calls Windows API functions and prints what happened (FSD 001)"
+
+[profile.release]
+strip = true

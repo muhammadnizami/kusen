@@ -1,0 +1,11 @@
+[Unit]
+Description=Run one Windows program and report the results
+After=systemd-user-sessions.service dbus.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/test-run/run
+ExecStopPost=/usr/bin/systemctl --no-block poweroff
+
+[Install]
+WantedBy=multi-user.target

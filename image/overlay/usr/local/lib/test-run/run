@@ -1,0 +1,46 @@
+#!/bin/bash
+# Runs program.exe from the job disk with Wine and reports to the host.
+#
+# The results go to the second serial port. The screen shows a summary, which
+# the host photographs before the machine switches itself off.
+job=/run/job
+port=/dev/ttyS1
+say() { printf '%s\n' "$*" > /dev/tty1; }
+finish() {
+  printf '\nRUN-END %s\n' "$1" > $port
+  sleep 8
+  exit
+}
+as_user() {
+  runuser -u user -- env HOME=/home/user WINEDEBUG=-all WINEDLLOVERRIDES='mscoree,mshtml=' "$@"
+}
+
+stty -F $port raw -echo
+echo RUN-BEGIN > $port
+mkdir -p $job
+mount -o ro LABEL=job $job || finish no-job-disk
+limit=$(cat $job/limit)
+. /etc/os-release
+
+timeout --kill-after=10 "$limit" runuser -u user -- \
+  env HOME=/home/user WINEDEBUG=-all WINEDLLOVERRIDES='mscoree,mshtml=' \
+  wine $job/program.exe > /run/results
+status=$?
+
+{
+  echo "# system = $PRETTY_NAME"
+  echo "# probe = $(sha256sum < $job/program.exe | cut -d' ' -f1)"
+  echo "# kernel = Linux $(uname -r)"
+  echo "# wine = $(as_user wine --version)"
+  cat /run/results
+} > /run/report
+cat /run/report > $port
+
+printf '\033[2J\033[H\033[?25l' > /dev/tty1
+say ""
+say "  $PRETTY_NAME"
+say ""
+say "  The program ended with status $status and reported $(grep -vc '^#' /run/results) results."
+say ""
+head -n 32 /run/report | sed 's/^/    /' > /dev/tty1
+finish $status

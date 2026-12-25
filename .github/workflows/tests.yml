@@ -18,3 +18,80 @@ jobs:
         run: python3 -m unittest -v
       - name: No secrets, personal data or Microsoft files
         run: python3 tools/guard.py
+
+  windows:
+    name: Record what Windows does
+    needs: tools
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the test programs
+        working-directory: tests/conformance
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: cargo build --release --locked
+      - name: Run the probe on Windows
+        run: |
+          mkdir out
+          cp tests/conformance/target/release/{kusen-probe,hang,crash}.exe out/
+          out/kusen-probe.exe out/results.txt
+          {
+            echo "# system = $(powershell -NoProfile -Command '(Get-CimInstance Win32_OperatingSystem).Caption' | tr -d '\r')"
+            echo "# probe = $(sha256sum < out/kusen-probe.exe | cut -d' ' -f1)"
+            cat out/results.txt
+          } > out/windows.txt
+          cat out/windows.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: out
+
+  kusen:
+    name: Do the same on Kusen and compare
+    needs: windows
+    runs-on: ubuntu-latest
+    container:
+      image: debian:trixie
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the build tools
+        run: apt-get update -q && apt-get install -yq --no-install-recommends e2fsprogs mmdebstrap python3 qemu-system-x86
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows
+          path: out
+      - name: Build the test image
+        run: bash image/build.sh build/image
+      - name: Run the probe in the virtual machine
+        run: python3 tools/run_vm.py --image build/image --program out/kusen-probe.exe --out out/vm
+      - name: Compare with Windows
+        run: |
+          mkdir out/report && cp out/vm/screen.png out/report/
+          python3 tools/compare.py --windows out/windows.txt --kusen out/vm/results.txt \
+            --report out/report/README.md --screenshot screen.png --change "$GITHUB_SHA"
+      - name: A program that hangs or crashes is reported
+        run: |
+          for program in hang crash; do
+            if python3 tools/run_vm.py --image build/image --program out/$program.exe --limit 20 --out out/$program > out/$program.txt 2>&1; then
+              cat out/$program.txt; echo "$program.exe was not reported"; exit 1
+            fi
+            cat out/$program.txt
+          done
+          grep -q 'did not end within 20 seconds' out/hang.txt
+          grep -q 'crashed or failed' out/crash.txt
+      - name: Show the report
+        if: always()
+        run: if [ -f out/report/README.md ]; then grep -v '^!\[' out/report/README.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: kusen
+          path: |
+            out/report
+            out/windows.txt
+            out/vm/*.txt
+            out/*/console.log
