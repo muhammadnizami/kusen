@@ -15,15 +15,14 @@ drag 250 116 450 460
 drag 750 116 850 500
 wait 2
 picture 2-moved
-click 710 460
+click 734 464
 wait 2
 picture 3-minimised
-run free -m | sed -n 2p; ps -eo comm,rss --sort=-rss | head -8
-# End the process that manages the windows, and start it again.
-run pkill -x openbox
-wait 3
-picture 4-ended
-run bash /run/job/files/start.sh again openbox
-wait 4
-picture 5-again
+# Close the window that hangs, as a person would: press its button, and once more if nothing happens.
+click 1166 499
+wait 12
+picture 6-close
+click 1166 499
+wait 12
+picture 7-close-again
 run ps -eo args | grep '[w]indow.exe'; true
