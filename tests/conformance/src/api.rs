@@ -182,6 +182,7 @@ extern "system" {
 extern "system" {
     pub fn GetDoubleClickTime() -> u32;
     pub fn GetSystemMetrics(index: i32) -> i32;
+    pub fn IsHungAppWindow(window: Handle) -> i32;
     pub fn PrivateExtractIconsW(file: *const u16, index: i32, width: i32, height: i32, icons: *mut Handle, ids: *mut u32, count: u32, flags: u32) -> u32;
     pub fn DestroyIcon(icon: Handle) -> i32;
     pub fn CreateWindowExW(extended_style: u32, class: *const u16, title: *const u16, style: u32, x: i32, y: i32, width: i32, height: i32, parent: Handle, menu: Handle, instance: Handle, parameter: *const c_void) -> Handle;

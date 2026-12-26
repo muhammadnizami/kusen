@@ -11,6 +11,7 @@ systemd-sysv
 udev
 wine
 wine64
+x11-xserver-utils
 xdotool
 xserver-xorg-core
 xserver-xorg-input-libinput

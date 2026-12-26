@@ -4,7 +4,7 @@
   <focus><focusNew>yes</focusNew><focusLast>yes</focusLast><followMouse>no</followMouse></focus>
   <placement><policy>Smart</policy><center>no</center></placement>
   <theme>
-    <name>Clearlooks</name>
+    <name>Plain</name>
     <titleLayout>NLIMC</titleLayout>
     <font place="ActiveWindow"><name>Tahoma</name><size>9</size></font>
     <font place="InactiveWindow"><name>Tahoma</name><size>9</size></font>

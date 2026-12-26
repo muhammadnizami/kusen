@@ -9,6 +9,7 @@ use std::mem::{size_of, zeroed};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::ptr::{null, null_mut};
+use std::time::Duration;
 
 pub fn run_all(emit: Emit) {
     // Otherwise Windows may wait for somebody to close a message.
@@ -19,6 +20,7 @@ pub fn run_all(emit: Emit) {
     starting(emit, &folder);
     icons(emit, &folder);
     windows(emit);
+    hanging(emit);
     processes(emit);
     // A program that was just stopped can hold its file for a moment.
     let _ = std::fs::remove_dir_all(&folder);
@@ -59,6 +61,36 @@ fn starting(emit: Emit, folder: &Path) {
         emit(from_desktop, start_like_the_desktop(&path));
     }
     emit("start.folder", start(folder));
+    let mut lacking = own;
+    let (library, missing) = (b"kernel32.dll", b"missing0.dll");
+    let mut found = 0;
+    for at in 0..lacking.len() - library.len() {
+        if lacking[at..at + library.len()].eq_ignore_ascii_case(library) {
+            lacking[at..at + library.len()].copy_from_slice(missing);
+            found += 1;
+        }
+    }
+    assert!(found > 0, "the probe does not name the library");
+    let path = folder.join("start.missing_library.exe");
+    std::fs::write(&path, lacking).expect("cannot write a test program");
+    emit("start.missing_library", start_and_wait(&path));
+}
+
+/// Starts a program and says how it ended.
+fn start_and_wait(path: &Path) -> String {
+    match Command::new(path).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() {
+        Err(problem) => format!("error {}", problem.raw_os_error().unwrap_or(0)),
+        Ok(mut program) => {
+            for _ in 0..100 {
+                if let Some(end) = program.try_wait().expect("cannot watch the program") {
+                    return format!("started, then ended with {:#010X}", end.code().unwrap_or(0));
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            let _ = program.kill();
+            "started, and still running after 10 seconds".into()
+        }
+    }
 }
 
 fn start(path: &Path) -> String {
@@ -140,6 +172,11 @@ fn add_icons(file: &Path, groups: &[(*const u16, &[(u16, u32, u16)])]) -> i32 {
 fn icons(emit: Emit, folder: &Path) {
     let file = folder.join("icons.exe");
     std::fs::copy(own_program(), &file).expect("cannot copy the probe");
+    emit("icon.program_without_icon", unsafe {
+        let (mut icon, mut id) = (null_mut(), 0);
+        let found = PrivateExtractIconsW(wide_path(&file).as_ptr(), 0, 32, 32, &mut icon, &mut id, 1, 0);
+        format!("{found} found, {}", if icon.is_null() { "no picture" } else { "a picture" })
+    });
     let name = wide("ZED");
     let number = |n: usize| n as *const u16;
     let added = add_icons(&file, &[
@@ -231,6 +268,24 @@ fn windows(emit: Emit) {
     let done = unsafe { SetWindowPlacement(window, &wanted) };
     emit("window.restore_outside_screen", if done == 0 { error() } else { place(window, Some((20000, 20000))) });
     unsafe { DestroyWindow(window) };
+}
+
+/// A window whose program stops answering.
+fn hanging(emit: Emit) {
+    let (tell, told) = std::sync::mpsc::channel();
+    let program = std::thread::spawn(move || unsafe {
+        let window = CreateWindowExW(0, wide("STATIC").as_ptr(), wide("Probe").as_ptr(), WS_OVERLAPPEDWINDOW, 100, 100, 300, 200, null_mut(), null_mut(), null_mut(), null());
+        ShowWindow(window, SW_SHOWNORMAL);
+        tell.send(window as usize).expect("nobody listens");
+        std::thread::sleep(Duration::from_secs(9));
+        DestroyWindow(window);
+    });
+    let window = told.recv().expect("no window") as Handle;
+    for (id, more) in [("window.hanging_for_3_seconds", 3), ("window.hanging_for_8_seconds", 5)] {
+        std::thread::sleep(Duration::from_secs(more));
+        emit(id, if unsafe { IsHungAppWindow(window) } != 0 { "not responding" } else { "responding" }.into());
+    }
+    program.join().expect("the hanging program failed");
 }
 
 /// Acts as a desktop: starts a program, says its number and waits to be ended.

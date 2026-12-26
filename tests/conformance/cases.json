@@ -53,7 +53,9 @@
   "start.other_processor": "Start a program made for another kind of processor (ARM)",
   "start.other_processor_from_desktop": "Start a program made for another kind of processor (ARM), the way a double-click does",
   "start.folder": "Start a folder as if it were a program",
+  "start.missing_library": "Start a program that needs a library that is not there",
   "icon.add_to_program": "Put four icons into a copy of the test program",
+  "icon.program_without_icon": "Ask for the picture of a program that has none",
   "icon.first_of_several": "See which icon stands for a program that has four of them",
   "icon.size_16": "Ask for a picture of 16 pixels from an icon that has 16, 32, 48 and 256",
   "icon.size_24": "Ask for a picture of 24 pixels from an icon that has 16, 32, 48 and 256",
@@ -69,5 +71,7 @@
   "window.open_left_of_screen": "Open a window to the left of the screen",
   "window.open_anywhere": "Open a window and let the system choose the place",
   "window.restore_outside_screen": "Put a window back at a saved place outside the screen",
+  "window.hanging_for_3_seconds": "Ask whether a window responds when its program has not answered for 3 seconds",
+  "window.hanging_for_8_seconds": "The same after 8 seconds",
   "process.after_its_starter_ends": "End the program that started another program, as when the desktop crashes"
 }

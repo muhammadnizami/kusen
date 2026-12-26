@@ -28,11 +28,78 @@ wait 2
 picture C3-open
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' windowmove --sync 300 200 getwindowgeometry
 wait 1
-drag 500 187 700 387
+drag 500 212 700 312
 wait 1
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry
 picture C3-moved
-drag 981 715 1081 755
+drag 980 450 1080 450
 wait 1
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry
 picture C3-resized
+# A click on the background must not hide the window.
+click 1200 100
+wait 1
+picture C3-behind
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' windowclose
+until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+
+# C4: the keyboard only. The icon that was started last is still selected.
+click 50 260
+keys down
+keys down
+mark
+keys ret
+until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+measure second start of the same program
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' windowmove --sync 500 450
+wait 1
+picture C4-keyboard
+
+# C5: a text file with the name of a program.
+double-click 50 52
+until 10 . /etc/os-release; env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
+wait 1
+picture C5-message
+keys ret
+until 5 . /etc/os-release; ! env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
+
+# C10: one program crashes and one hangs. The third one and the desktop go on.
+double-click 50 364
+until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang$'
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang$' windowmove --sync 200 100
+double-click 50 156
+until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: crash$'
+wait 6
+picture C10-crashed-and-hanging
+run ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: crash$'
+run tr -d '\r' < /home/user/.wine/drive_c/test-record.txt
+expect hang: hangs now
+click 670 90
+wait 12
+picture C10-closing
+
+# C13: a program tries to change a file of the system.
+run sha256sum /etc/hostname > /run/hostname
+double-click 50 260
+until 10 grep 'forbidden: ' /home/user/.wine/drive_c/test-record.txt | grep -v open
+run grep refused /home/user/.wine/drive_c/test-record.txt && sha256sum -c /run/hostname
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: forbidden$' windowclose
+
+# C12: a program asks for a place outside the screen.
+double-click 50 572
+wait 3
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: outside$' getwindowgeometry
+picture C12-outside
+
+# C11: the desktop itself is stopped.
+run pgrep -f 'desktop[.]exe' > /run/desktop; cat /run/desktop; pkill -9 -f 'desktop[.]exe'
+mark
+until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$' && ! pgrep -f 'desktop[.]exe' | grep -qxFf /run/desktop
+measure the desktop is back after its own crash
+wait 1
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+picture C11-back
+run cd /home/user/Desktop && sha256sum * | diff /run/before -
+run ps -eo user,args | grep '[.]exe'
+power-button
+off 60

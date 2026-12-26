@@ -7,6 +7,8 @@ StartLimitIntervalSec=0
 User=user
 Environment=DISPLAY=:0
 ExecStartPre=/usr/local/lib/desktop/wait-for-screen
+# The same colour as the desktop, for the moment before it appears.
+ExecStartPre=/usr/bin/xsetroot -solid "#1E3C5A"
 ExecStart=/usr/bin/openbox --config-file /usr/local/share/desktop/openbox.xml
 Restart=always
 RestartSec=0.2

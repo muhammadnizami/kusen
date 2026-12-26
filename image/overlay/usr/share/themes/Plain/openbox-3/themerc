@@ -1,0 +1,45 @@
+# How title bars look. The space around the content makes the edges easy to grab.
+border.width: 1
+padding.width: 6
+padding.height: 4
+window.client.padding.width: 4
+window.client.padding.height: 0
+window.handle.width: 5
+window.label.text.justify: left
+
+window.active.border.color: #2F5F8F
+window.active.title.bg: Flat Solid
+window.active.title.bg.color: #2F5F8F
+window.active.title.separator.color: #2F5F8F
+window.active.label.bg: Parentrelative
+window.active.label.text.color: #FFFFFF
+window.active.client.color: #2F5F8F
+window.active.handle.bg: Flat Solid
+window.active.handle.bg.color: #2F5F8F
+window.active.grip.bg: Flat Solid
+window.active.grip.bg.color: #2F5F8F
+window.active.button.unpressed.bg: Parentrelative
+window.active.button.unpressed.image.color: #FFFFFF
+window.active.button.hover.bg: Flat Solid
+window.active.button.hover.bg.color: #5B8DBF
+window.active.button.hover.image.color: #FFFFFF
+window.active.button.pressed.bg: Flat Solid
+window.active.button.pressed.bg.color: #1E3C5A
+window.active.button.pressed.image.color: #FFFFFF
+
+window.inactive.border.color: #8A94A0
+window.inactive.title.bg: Flat Solid
+window.inactive.title.bg.color: #DDE2E8
+window.inactive.title.separator.color: #DDE2E8
+window.inactive.label.bg: Parentrelative
+window.inactive.label.text.color: #505860
+window.inactive.client.color: #DDE2E8
+window.inactive.handle.bg: Flat Solid
+window.inactive.handle.bg.color: #DDE2E8
+window.inactive.grip.bg: Flat Solid
+window.inactive.grip.bg.color: #DDE2E8
+window.inactive.button.unpressed.bg: Parentrelative
+window.inactive.button.unpressed.image.color: #505860
+window.inactive.button.hover.bg: Flat Solid
+window.inactive.button.hover.bg.color: #C3CBD4
+window.inactive.button.hover.image.color: #303840

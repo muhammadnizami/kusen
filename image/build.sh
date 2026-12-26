@@ -3,6 +3,7 @@
 # Needs root on Debian 13, with the packages named in .github/workflows/tests.yml.
 #
 # Usage: image/build.sh OUTPUT-FOLDER    writes root.img, vmlinuz and initrd.img
+# BRANDING=other.json builds it with another name.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 case ${1:---help} in -*) sed -n '2,/^set /{s/^# \{0,1\}//p}' "$0"; exit 2 ;; esac
@@ -16,7 +17,7 @@ export CARGO_TARGET_DIR=$out/desktop
 (cd "$here/../desktop" && cargo build --release --locked --target x86_64-pc-windows-gnu)
 version=$(cat "$here/../VERSION")
 
-brand() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$here/../branding/branding.json" "$1"; }
+brand() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "${BRANDING:-$here/../branding/branding.json}" "$1"; }
 
 mmdebstrap --mode=root --variant=minbase \
   --include="$(grep -v '^#' "$here/packages.txt" | paste -sd,)" trixie "$root"

@@ -69,6 +69,13 @@ fn screen() -> (i32, i32) {
     unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) }
 }
 
+/// The size of the desktop's window. A window as big as the screen counts as a full-screen
+/// game, and those come in front of all others when they are clicked. So one row stays free.
+fn desktop_size() -> (i32, i32) {
+    let (width, height) = screen();
+    (width, height - 1)
+}
+
 fn desktop_folder() -> PathBuf {
     unsafe {
         let mut path = null_mut();
@@ -278,7 +285,7 @@ fn point(long: isize) -> (i32, i32) {
 }
 
 fn select(window: Handle, choose: impl FnOnce(Option<usize>, usize, usize) -> Option<usize>) {
-    let rows = logic::rows(screen().1);
+    let rows = logic::rows(desktop_size().1);
     with(|state| state.selected = choose(state.selected, state.items.len(), rows));
     unsafe { InvalidateRect(window, null(), 0) };
 }
@@ -321,7 +328,7 @@ unsafe extern "system" fn desktop_procedure(window: Handle, message: u32, wide: 
             _ => {}
         },
         WM_DISPLAYCHANGE => {
-            let (width, height) = screen();
+            let (width, height) = desktop_size();
             SetWindowPos(window, HWND_BOTTOM, 0, 0, width, height, SWP_NOACTIVATE);
             InvalidateRect(window, null(), 0);
         }
@@ -380,7 +387,7 @@ fn main() {
         look_at_folder();
         let strip = make_window("strip", strip_procedure, WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, 0, (STRIP_BUTTON, STRIP_HEIGHT));
         with(|state| state.strip = strip);
-        let desktop = make_window("desktop", desktop_procedure, WS_EX_TOOLWINDOW, WS_VISIBLE, screen());
+        let desktop = make_window("desktop", desktop_procedure, WS_EX_TOOLWINDOW, WS_VISIBLE, desktop_size());
         SetTimer(desktop, 1, LOOK, null());
         let mut message: Message = zeroed();
         while GetMessageW(&mut message, null_mut(), 0, 0) > 0 {
