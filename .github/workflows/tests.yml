@@ -101,6 +101,9 @@ jobs:
           grep 'did not end within 20 seconds' out/hang.txt
           grep 'crashed or failed' out/crash.txt
           grep 'The program said: crash.exe crashes on purpose' out/crash.txt
+      - name: Investigate the start of the screen
+        run: |
+          for n in 1 2 3 4 5; do python3 tools/operate_vm.py --image build/image --steps tests/desktop/start-early.txt --out out/early$n || true; done
       - name: Operate a program with the mouse and the keyboard
         run: |
           before=$(sha256sum build/image/root.img)
