@@ -59,10 +59,10 @@ def hardware(image, job, out, options="", disk=None):
     ]
 
 
-def machine_command(image, job, out):
+def machine_command(image, job, out, options=""):
     # The desktop stays off: it would move windows that a case opens outside the screen (FSD 002, B1).
     off = " ".join("systemd.mask=%s.service" % name for name in ("screen", "window-manager", "desktop"))
-    return hardware(image, job, out, off) + ["-serial", "file:%s" % (out / "port.log")]
+    return hardware(image, job, out, (off + " " + options).strip()) + ["-serial", "file:%s" % (out / "port.log")]
 
 
 def read_port(log):
@@ -129,11 +129,12 @@ def main():
     parser.add_argument("--program", type=pathlib.Path, required=True, help="the .exe to run")
     parser.add_argument("--out", type=pathlib.Path, required=True, help="folder for the results")
     parser.add_argument("--limit", type=int, default=120, help="seconds the program may take")
+    parser.add_argument("--kernel", default="", metavar="OPTIONS", help="more options for the kernel, for example --kernel=modprobe.blacklist=ntsync")
     args = parser.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     job = make_job_disk(out, {"limit": str(args.limit)}, program=args.program)
-    problem = run(machine_command(args.image.resolve(), job, out), out, args.limit)
+    problem = run(machine_command(args.image.resolve(), job, out, args.kernel), out, args.limit)
     if problem:
         print("run_vm: FAIL, %s" % problem)
         console = out / "console.log"
