@@ -1,0 +1,15 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name "^desktop$"
+wait 2
+run cd /home/user/Desktop; rm -rf ./*; cp /run/job/files/window.exe hang.exe; cp /run/job/files/window.exe normal.exe; chown user *; ls; true
+wait 2
+double-click 50 52
+wait 10
+click 466 15
+wait 13
+picture V-asking
+run bash /run/job/files/s; true
+keys tab
+keys ret
+wait 3
+picture V-answered
+run bash /run/job/files/s; true

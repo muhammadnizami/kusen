@@ -1,0 +1,22 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name "^desktop$"
+wait 2
+run cd /home/user/Desktop; rm -rf ./*; cp /run/job/files/window.exe normal.exe; chown user *; ls; true
+wait 2
+double-click 50 52
+wait 2
+run pkill -9 -f "[w]ineserver"; true
+wait 6
+run bash /run/job/files/s; true
+double-click 50 52
+wait 3
+picture V-server-1
+run bash /run/job/files/s; true
+double-click 50 52
+wait 3
+picture V-server-2
+run bash /run/job/files/s; true
+keys down
+keys ret
+wait 3
+picture V-server-keyboard
+run bash /run/job/files/s; true

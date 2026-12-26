@@ -10,6 +10,7 @@ struct Message { window: H, message: u32, wide: usize, long: isize, time: u32, p
 extern "system" {
     fn CreateWindowExW(ex: u32, class: *const u16, title: *const u16, style: u32, x: i32, y: i32, w: i32, h: i32, parent: H, menu: H, instance: H, p: *const c_void) -> H;
     fn PeekMessageW(m: *mut Message, w: H, a: u32, b: u32, r: u32) -> i32;
+    fn TranslateMessage(m: *const Message) -> i32;
     fn DispatchMessageW(m: *const Message) -> isize;
     fn ShowWindow(w: H, how: i32) -> i32;
     fn IsWindow(w: H) -> i32;
@@ -23,7 +24,7 @@ fn answer(window: H, seconds: u64) {
         unsafe {
             if IsWindow(window) == 0 { std::process::exit(0) }
             let mut m: Message = std::mem::zeroed();
-            while PeekMessageW(&mut m, null_mut(), 0, 0, 1) != 0 { DispatchMessageW(&m); }
+            while PeekMessageW(&mut m, null_mut(), 0, 0, 1) != 0 { TranslateMessage(&m); DispatchMessageW(&m); }
         }
         std::thread::sleep(Duration::from_millis(5));
     }

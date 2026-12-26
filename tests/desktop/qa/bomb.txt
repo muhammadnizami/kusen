@@ -1,0 +1,9 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name "^desktop$"
+wait 2
+run cd /home/user/Desktop; rm -rf ./*; cp /run/job/files/bad2/bomb20000.exe bomb.exe; cp /run/job/files/window.exe normal.exe; chown user *; ls; true
+wait 2
+run systemctl show desktop -p NRestarts; sleep 25; systemctl show desktop -p NRestarts; journalctl --no-pager -k | grep -i "killed process" | tail -3; journalctl --no-pager -u desktop | grep -iE "status|panick|memory" | tail -4; true
+picture V-bomb
+run rm /home/user/Desktop/bomb.exe; true
+wait 5
+picture V-bomb-removed
