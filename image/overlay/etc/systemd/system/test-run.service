@@ -5,6 +5,7 @@ After=systemd-user-sessions.service dbus.service
 [Service]
 Type=oneshot
 ExecStart=/usr/local/lib/test-run/run
+ExecStop=-/usr/bin/systemd-run --no-block sh -c 'for i in 1 8 20; do sleep $$i; { echo SHOW $$i; systemctl list-jobs --no-pager; ps --ppid 2 -p 2 --deselect -o pid,ppid,user,stat,wchan:32,cgroup:60,args; } > /dev/console; done'
 ExecStopPost=/usr/bin/systemctl --no-block poweroff
 
 [Install]
