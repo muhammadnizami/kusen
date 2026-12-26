@@ -1,0 +1,56 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name "^desktop$"
+wait 2
+run cd /home/user/Desktop; rm -rf ./*; cp /run/job/files/qa.exe a.exe; cp /run/job/files/qa.exe fullcrash.exe; cp /run/job/files/window.exe crash.exe; cp /run/job/files/window.exe normal.exe; chown user *; ls; true
+wait 2
+double-click 50 156
+wait 6
+run bash /run/job/files/s; true
+double-click 50 364
+wait 3
+picture U-after-crash
+run bash /run/job/files/s; true
+run pkill -9 -f "normal[.]exe"; true
+wait 1
+double-click 50 260
+wait 7
+picture U-full-crashed-1
+run bash /run/job/files/s; true
+double-click 50 364
+wait 3
+picture U-click-1-1
+run bash /run/job/files/s; true
+double-click 50 364
+wait 3
+picture U-click-1-2
+run bash /run/job/files/s; true
+wait 30
+double-click 50 364
+wait 3
+picture U-click-30-seconds-later
+run bash /run/job/files/s; true
+run systemctl show desktop -p NRestarts; pkill -9 -f "desktop[.]exe"; true
+wait 3
+double-click 50 364
+wait 3
+picture U-new-desktop
+run bash /run/job/files/s; true
+keys alt+tab
+wait 1
+double-click 50 364
+wait 3
+picture U-after-alt-tab
+run bash /run/job/files/s; true
+run pkill -9 -f "normal[.]exe"; true
+wait 2
+double-click 50 260
+wait 7
+picture U-full-crashed-2
+run bash /run/job/files/s; true
+double-click 50 364
+wait 3
+picture U-click-2-1
+run bash /run/job/files/s; true
+double-click 50 364
+wait 3
+picture U-click-2-2
+run bash /run/job/files/s; true

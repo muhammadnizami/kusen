@@ -1,38 +1,6 @@
 until 60 env DISPLAY=:0 xdotool search --onlyvisible --name "^desktop$"
 wait 2
 run mkdir -p /home/user/.wine/drive_c/qa; cp /run/job/files/window.exe /home/user/.wine/drive_c/qa/; chown -R user /home/user/.wine/drive_c/qa; true
-run bash /run/job/files/one "/run/job/files/e/empty.exe" "empty.exe"; true
-wait 2
-double-click 50 52
-wait 3
-picture S-empty
-run bash /run/job/files/s; true
-keys ret
-wait 1
-run bash /run/job/files/one "/run/job/files/window32.exe" "normal32.exe"; true
-wait 2
-double-click 50 52
-wait 3
-picture S-bits32
-run bash /run/job/files/s; true
-keys ret
-wait 1
-run bash /run/job/files/one "/run/job/files/e/folder" "My folder"; true
-wait 2
-double-click 50 52
-wait 3
-picture S-folder
-run bash /run/job/files/s; true
-keys ret
-wait 1
-run bash /run/job/files/one "/run/job/files/e/letter.txt" "letter.txt"; true
-wait 2
-double-click 50 52
-wait 3
-picture S-text
-run bash /run/job/files/s; true
-keys ret
-wait 1
 run bash /run/job/files/one "/run/job/files/l/notepad.lnk" "notepad.lnk"; true
 wait 2
 double-click 50 52

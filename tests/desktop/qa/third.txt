@@ -1,0 +1,17 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name "^desktop$"
+wait 2
+run cd /home/user/Desktop; rm -rf ./*; cp /run/job/files/window.exe hang.exe; cp /run/job/files/window.exe normal.exe; chown user *; ls; true
+wait 2
+double-click 50 156
+wait 2
+run export DISPLAY=:0; xdotool search --onlyvisible --name "^Test: normal$" windowmove --sync 600 300; true
+double-click 50 52
+wait 10
+drag 750 284 850 384
+wait 1
+picture C-third-moved
+run bash /run/job/files/s; true
+click 1053 384
+wait 2
+run bash /run/job/files/s; true
+run pgrep -fa "normal[.]exe"; true

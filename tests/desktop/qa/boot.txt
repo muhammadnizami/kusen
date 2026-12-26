@@ -1,0 +1,23 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name "^desktop$"
+wait 20
+run cd /home/user/Desktop; rm -rf ./*; cp /run/job/files/window.exe normal.exe; chown user *; ls; true
+wait 2
+keys down
+wait 1
+keys ret
+wait 3
+picture B-boot-keyboard
+run bash /run/job/files/s; true
+double-click 50 52
+wait 2
+click 420 15
+wait 2
+picture B-minimised
+keys alt+tab
+wait 2
+picture B-alt-tab
+run bash /run/job/files/s; true
+keys alt+f4
+wait 2
+run bash /run/job/files/s; true
+run pgrep -fa "normal[.]exe"; true
