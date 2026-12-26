@@ -1,0 +1,23 @@
+# Work item 6: one full-screen Wine desktop that draws every window.
+until 30 test -e /dev/dri/card0
+run systemd-run --quiet --unit=screen Xorg :0 -nolisten tcp -ac vt7
+until 30 test -S /tmp/.X11-unix/X0
+run bash /run/job/files/start.sh normal wine explorer /desktop=Trial,1280x800 /run/job/files/window.exe normal 100 100
+until 90 grep open /run/normal.txt
+run bash /run/job/files/start.sh hang wine explorer /desktop=Trial,1280x800 /run/job/files/window.exe hang 600 100
+until 30 grep open /run/hang.txt
+wait 4
+still 20
+picture 1-windows
+# Move the well-behaved window, then try the same with the one that hangs.
+wait 3
+drag 250 112 450 460
+drag 750 112 850 500
+wait 2
+picture 2-moved
+run cat /run/hang.txt; free -m | sed -n 2p; ps -eo comm,rss --sort=-rss | head -12
+# End the process that owns the desktop.
+run pkill -f '[e]xplorer.* /desktop'
+wait 3
+picture 3-desktop-ended
+run ps -eo args | grep -c '[w]indow.exe' ; true

@@ -13,3 +13,9 @@ wine64
 xserver-xorg-core
 xserver-xorg-input-libinput
 xvfb
+# For the trial of work item 6
+labwc
+libgl1
+libgl1-mesa-dri
+seatd
+xwayland

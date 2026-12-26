@@ -49,7 +49,7 @@ jobs:
       - name: Run the probe on Windows
         run: |
           mkdir out
-          cp tests/conformance/target/release/{probe,hang,crash}.exe out/
+          cp tests/conformance/target/release/{probe,hang,crash,window}.exe out/
           out/probe.exe out/results.txt
           {
             echo "# system = $(powershell -NoProfile -Command '(Get-CimInstance Win32_OperatingSystem).Caption' | tr -d '\r')"
@@ -101,6 +101,12 @@ jobs:
           grep 'did not end within 20 seconds' out/hang.txt
           grep 'crashed or failed' out/crash.txt
           grep 'The program said: crash.exe crashes on purpose' out/crash.txt
+      - name: Try both ways of showing windows
+        run: |
+          cp out/window.exe tests/desktop/trial/
+          for steps in one-desktop linux-windows one-desktop-3d linux-windows-3d; do
+            python3 tools/operate_vm.py --image build/image --steps tests/desktop/trial/$steps.txt --files tests/desktop/trial --out out/$steps || true
+          done
       - name: Operate a program with the mouse and the keyboard
         run: |
           before=$(sha256sum build/image/root.img)

@@ -1,0 +1,9 @@
+# Work item 6: one full-screen Wine desktop that draws every window.
+until 30 test -e /dev/dri/card0
+run systemd-run --quiet --unit=screen Xorg :0 -nolisten tcp -ac vt7
+until 30 test -S /tmp/.X11-unix/X0
+run bash /run/job/files/start.sh draw wine explorer /desktop=Trial,1280x800 /run/job/files/window.exe draw 100 100
+until 90 grep open /run/draw.txt
+wait 6
+picture 4-drawing
+until 30 grep second /run/draw.txt
