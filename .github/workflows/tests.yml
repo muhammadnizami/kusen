@@ -95,7 +95,7 @@ jobs:
         run: |
           echo 'deb http://deb.debian.org/debian trixie-backports main' > /etc/apt/sources.list.d/backports.list
           apt-get update -q && apt-get install -yq --no-install-recommends $(grep -v '^#' wine/packages.txt)
-      - name: The build refuses a wrong checksum, a patch that does not fit and old kernel headers
+      - name: The build refuses a wrong checksum, a patch that does not fit, and old kernel headers
         if: steps.finished.outputs.cache-hit != 'true'
         run: |
           mkdir -p build
@@ -104,17 +104,16 @@ jobs:
             tail -n 3 build/$1.log
             grep "$2" build/$1.log
           }
+          cp -r wine build/headers
+          refuses headers 'too old for NTSYNC'
+          apt-get install -yq --no-install-recommends linux-libc-dev/trixie-backports
           cp -r wine build/checksum && sed -i 's/^SHA256=c/SHA256=d/' build/checksum/release
           refuses checksum 'another checksum'
           cp -r wine build/patch && sed 's/tfTimeFields/changed/' wine/patches/0001-*.patch > build/patch/patches/0002-wrong.patch
           refuses patch '0002-wrong.patch does not fit'
-          cp -r wine build/headers
-          refuses headers 'too old for NTSYNC'
       - name: Build Wine
         if: steps.finished.outputs.cache-hit != 'true'
-        run: |
-          apt-get install -yq --no-install-recommends linux-libc-dev/trixie-backports
-          bash wine/build.sh build/wine
+        run: bash wine/build.sh build/wine
       - run: ls -l build/wine
 
   compare:

@@ -18,6 +18,9 @@ stop() { echo "wine/build.sh: $*" >&2; exit 1; }
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 name=wine-$VERSION.tar.xz
+# Linux 6.12 already has this file, but not everything in it. Wine would leave NTSYNC out without a word.
+printf '#include <linux/ntsync.h>\n#ifdef NTSYNC_IOC_EVENT_READ\ncomplete\n#endif\n' | gcc -E - 2> /dev/null | grep -qx complete ||
+  stop "the kernel headers are too old for NTSYNC, install linux-libc-dev from backports"
 {
   curl -fsSL --retry 3 -o "$work/$name" "https://dl.winehq.org/wine/source/${VERSION%%.*}.$([ "${VERSION#*.}" = 0 ] && echo 0 || echo x)/$name"
   echo "$SHA256  $work/$name" | sha256sum --check --status || stop "$name has another checksum than the one in wine/release"
@@ -34,7 +37,6 @@ name=wine-$VERSION.tar.xz
   left_out=(capi ffmpeg gphoto gssapi krb5 netapi opencl oss pcap pcsclite sane v4l2 wayland)
   ./configure --quiet --prefix=/usr/local --enable-archs=i386,x86_64 --disable-tests \
     "${parts[@]/#/--with-}" "${left_out[@]/#/--without-}" CFLAGS=-O2 CROSSCFLAGS=-O2 || stop "Wine cannot be built with every part"
-  grep -q '^#define HAVE_LINUX_NTSYNC_H 1' include/config.h || stop "the kernel headers are too old for NTSYNC, install linux-libc-dev from backports"
   make -s -j"$(nproc)"
   make -s install-lib DESTDIR="$work/root"
 
