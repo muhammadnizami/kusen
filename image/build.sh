@@ -1,6 +1,6 @@
 #!/bin/bash
-# Builds the test image: Debian packages, the files in overlay/ and the branding.
-# Needs root on Debian 13. CI uses a debian:trixie container.
+# Builds the test image: Debian packages, our desktop, the files in overlay/ and the branding.
+# Needs root on Debian 13, with the packages named in .github/workflows/tests.yml.
 #
 # Usage: image/build.sh OUTPUT-FOLDER    writes root.img, vmlinuz and initrd.img
 set -euo pipefail
@@ -10,6 +10,9 @@ out=$1
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 mkdir -p "$out"
+export CARGO_TARGET_DIR=$out/../desktop
+cargo build --release --locked --target x86_64-pc-windows-gnu --manifest-path "$here/../desktop/Cargo.toml"
+version=$(cat "$here/../VERSION")
 
 brand() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$here/../branding/branding.json" "$1"; }
 
@@ -17,11 +20,13 @@ mmdebstrap --mode=root --variant=minbase \
   --include="$(grep -v '^#' "$here/packages.txt" | paste -sd,)" trixie "$root"
 
 cp -r --no-preserve=ownership "$here/overlay/." "$root/"
-chmod 755 "$root/usr/local/lib/test-run/run"
+chmod 755 "$root/usr/local/lib/test-run/run" "$root/usr/local/lib/desktop/wait-for-screen"
+cp "$CARGO_TARGET_DIR/x86_64-pc-windows-gnu/release/desktop.exe" "$root/usr/local/lib/desktop/"
 rm -f "$root/etc/os-release"
 cat > "$root/etc/os-release" <<END
 NAME="$(brand name)"
-PRETTY_NAME="$(brand name) test image"
+PRETTY_NAME="$(brand name) $version test image"
+VERSION_ID=$version
 ID=$(brand id)
 ID_LIKE=debian
 VERSION_CODENAME=trixie
@@ -29,7 +34,14 @@ HOME_URL="$(brand website)"
 END
 brand id > "$root/etc/hostname"
 chroot "$root" useradd --create-home --shell /bin/bash user
-chroot "$root" systemctl enable --quiet test-run.service
+chroot "$root" systemctl enable --quiet test-run.service screen.service window-manager.service desktop.service
+chroot "$root" systemctl mask --quiet getty@tty1.service
+# Sets up Wine once here instead of at every first start.
+chroot "$root" runuser -u user -- mkdir /home/user/Desktop
+mount -t proc proc "$root/proc"
+chroot "$root" runuser -u user -- env HOME=/home/user WINEDEBUG=-all "WINEDLLOVERRIDES=mscoree,mshtml=" \
+  sh -c 'wineboot --init && wineserver --wait'
+umount "$root/proc"
 
 cp "$root"/boot/vmlinuz-* "$out/vmlinuz"
 cp "$root"/boot/initrd.img-* "$out/initrd.img"

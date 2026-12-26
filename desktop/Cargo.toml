@@ -1,0 +1,10 @@
+[package]
+name = "desktop"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "The desktop: icons, starting programs and minimised windows (FSD 002)"
+
+[profile.release]
+strip = true

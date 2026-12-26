@@ -1,0 +1,13 @@
+[Unit]
+Description=The screen
+StartLimitIntervalSec=0
+
+[Service]
+# On a fast start, the graphics card appears after this service would begin.
+ExecStartPre=/usr/bin/udevadm wait --timeout=30 /dev/dri/card0
+ExecStart=/usr/bin/Xorg :0 vt1 -nolisten tcp -noreset -s 0
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target

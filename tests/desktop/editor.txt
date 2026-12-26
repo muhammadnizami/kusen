@@ -12,7 +12,7 @@ picture question
 keys ret
 still 20
 click 400 300
-type Kusen types: Hello, World 123
+type The test types: Hello, World 123
 picture editor
 # With the mouse: select a word and write another one, then save through the menu.
 double-click 70 61
@@ -25,7 +25,7 @@ still 20
 picture menu
 click 36 95
 until 10 test -s /home/user/.wine/drive_c/note.txt
-run echo -n 'Kusen wrote: Hello, World 123' | cmp - /home/user/.wine/drive_c/note.txt
+run echo -n 'The test wrote: Hello, World 123' | cmp - /home/user/.wine/drive_c/note.txt
 run cat /home/user/.wine/drive_c/note.txt
 power-button
 off 60

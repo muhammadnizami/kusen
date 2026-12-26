@@ -1,0 +1,21 @@
+[Unit]
+Description=The desktop
+After=screen.service window-manager.service
+StartLimitIntervalSec=0
+
+[Service]
+User=user
+Environment=DISPLAY=:0
+# Without a crash window, and without asking to download .NET or a browser.
+Environment="WINEDLLOVERRIDES=mscoree,mshtml=;winedbg.exe=d" WINEDEBUG=-all
+# The name and version that the desktop shows.
+EnvironmentFile=/etc/os-release
+ExecStartPre=/usr/local/lib/desktop/wait-for-screen
+ExecStart=/usr/bin/wine /usr/local/lib/desktop/desktop.exe
+Restart=always
+RestartSec=0.2
+# Programs that were started from the desktop stay open when it crashes.
+KillMode=process
+
+[Install]
+WantedBy=multi-user.target

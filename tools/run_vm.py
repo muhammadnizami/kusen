@@ -43,15 +43,15 @@ def make_job_disk(out, notes, files=None, program=None):
     return disk
 
 
-def hardware(image, job, out):
-    """The part of the machine that every kind of test needs."""
+def hardware(image, job, out, options=""):
+    """The part of the machine that every kind of test needs. options: for the kernel."""
     fast = os.access("/dev/kvm", os.R_OK | os.W_OK)
     print("run_vm: starting, %s" % ("with KVM" if fast else "without KVM, this is slow"), flush=True)
     return [
         "qemu-system-x86_64", "-machine", "q35", "-accel", "kvm" if fast else "tcg", "-cpu", "max",
         "-smp", "2", "-m", "2048", "-no-reboot", "-nic", "none", "-display", "none", "-vga", "none",
         "-kernel", str(image / "vmlinuz"), "-initrd", str(image / "initrd.img"),
-        "-append", "root=/dev/vda rw quiet console=ttyS0",
+        "-append", "root=/dev/vda rw quiet console=ttyS0 " + options,
         "-drive", "file=%s,format=raw,if=virtio,snapshot=on" % (image / "root.img"),
         "-drive", "file=%s,format=raw,if=virtio,readonly=on" % job,
         "-serial", "file:%s" % (out / "console.log"),
@@ -59,7 +59,9 @@ def hardware(image, job, out):
 
 
 def machine_command(image, job, out):
-    return hardware(image, job, out) + ["-serial", "file:%s" % (out / "port.log")]
+    # The desktop stays off: it would move windows that a case opens outside the screen (FSD 002, B1).
+    off = " ".join("systemd.mask=%s.service" % name for name in ("screen", "window-manager", "desktop"))
+    return hardware(image, job, out, off) + ["-serial", "file:%s" % (out / "port.log")]
 
 
 def read_port(log):

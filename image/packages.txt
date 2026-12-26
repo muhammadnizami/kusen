@@ -4,6 +4,7 @@ fonts-wine
 initramfs-tools
 kmod
 linux-image-amd64
+openbox
 procps
 systemd
 systemd-sysv

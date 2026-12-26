@@ -45,11 +45,11 @@ jobs:
         working-directory: tests/conformance
         env:
           RUSTFLAGS: -C target-feature=+crt-static
-        run: cargo test --release --locked && cargo build --release --locked
+        run: cargo test --release --locked && cargo build --release --locked && cargo test --release --locked --manifest-path ../../desktop/Cargo.toml
       - name: Run the probe on Windows
         run: |
           mkdir out
-          cp tests/conformance/target/release/{probe,hang,crash}.exe out/
+          cp tests/conformance/target/release/{probe,hang,crash,window}.exe out/
           out/probe.exe out/results.txt
           {
             echo "# system = $(powershell -NoProfile -Command '(Get-CimInstance Win32_OperatingSystem).Caption' | tr -d '\r')"
@@ -75,7 +75,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install the build tools
-        run: apt-get update -q && apt-get install -yq --no-install-recommends e2fsprogs gpg mmdebstrap python3 qemu-system-x86
+        run: apt-get update -q && apt-get install -yq --no-install-recommends cargo e2fsprogs gcc-mingw-w64-x86-64 gpg libstd-rust-dev-windows mmdebstrap python3 qemu-system-x86
       - uses: actions/download-artifact@v8
         with:
           name: windows
@@ -101,6 +101,10 @@ jobs:
           grep 'did not end within 20 seconds' out/hang.txt
           grep 'crashed or failed' out/crash.txt
           grep 'The program said: crash.exe crashes on purpose' out/crash.txt
+      - name: Use the desktop
+        run: |
+          mkdir -p out/files && cp out/window.exe out/crash.exe out/files/
+          python3 tools/operate_vm.py --image build/image --steps tests/desktop/first.txt --files out/files --out out/first
       - name: Operate a program with the mouse and the keyboard
         run: |
           before=$(sha256sum build/image/root.img)

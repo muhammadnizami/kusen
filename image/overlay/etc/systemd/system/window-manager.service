@@ -1,0 +1,15 @@
+[Unit]
+Description=Moves windows and draws their title bars
+After=screen.service
+StartLimitIntervalSec=0
+
+[Service]
+User=user
+Environment=DISPLAY=:0
+ExecStartPre=/usr/local/lib/desktop/wait-for-screen
+ExecStart=/usr/bin/openbox --config-file /usr/local/share/desktop/openbox.xml
+Restart=always
+RestartSec=0.2
+
+[Install]
+WantedBy=multi-user.target
