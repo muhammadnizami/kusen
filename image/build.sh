@@ -11,9 +11,9 @@ root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 mkdir -p "$out"
 out=$(realpath "$out")
-# rustup reads the version of Rust from desktop/rust-toolchain.toml.
+# rustup installs the version of Rust named in desktop/rust-toolchain.toml.
 export CARGO_TARGET_DIR=$out/desktop
-(cd "$here/../desktop" && rustup toolchain install && cargo build --release --locked --target x86_64-pc-windows-gnu)
+(cd "$here/../desktop" && cargo build --release --locked --target x86_64-pc-windows-gnu)
 version=$(cat "$here/../VERSION")
 
 brand() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$here/../branding/branding.json" "$1"; }
