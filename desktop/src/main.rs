@@ -9,14 +9,16 @@
 #![windows_subsystem = "windows"]
 
 mod api;
+mod link;
 mod logic;
+mod program_file;
 mod start;
 
 use api::*;
-use logic::Direction;
+use logic::{Direction, Grid};
 use std::cell::RefCell;
 use std::mem::{size_of, zeroed};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
 use std::time::SystemTime;
 
@@ -24,6 +26,7 @@ const BACKGROUND: u32 = 0x5A_3C_1E; // blue, green, red
 const SELECTION: u32 = 0xA0_78_40;
 const WHITE: u32 = 0xFF_FF_FF;
 const BLACK: u32 = 0;
+/// The size in which pictures are loaded. They can be drawn smaller.
 const ICON: i32 = 48;
 const STRIP_HEIGHT: i32 = 32;
 const STRIP_BUTTON: i32 = 180;
@@ -42,7 +45,16 @@ struct Minimised {
     title: String,
 }
 
+/// What systemd passes on from /etc/os-release.
+const FROM_THE_SYSTEM: [&str; 7] = ["NAME", "PRETTY_NAME", "ID", "ID_LIKE", "VERSION_ID", "VERSION_CODENAME", "HOME_URL"];
+
 struct State {
+    /// The name of the system, without and with its version.
+    product: [String; 2],
+    /// For how many looks no window had the keyboard.
+    without_keyboard: u32,
+    /// Hanging windows that were already brought back.
+    rescued: Vec<Handle>,
     folder: PathBuf,
     items: Vec<Item>,
     selected: Option<usize>,
@@ -53,6 +65,7 @@ struct State {
 
 thread_local! {
     static STATE: RefCell<State> = RefCell::new(State {
+        product: [String::new(), String::new()], without_keyboard: 0, rescued: Vec::new(),
         folder: PathBuf::new(), items: Vec::new(), selected: None, minimised: Vec::new(),
         strip: null_mut(), font: null_mut(),
     });
@@ -90,19 +103,25 @@ fn desktop_folder() -> PathBuf {
 }
 
 /// The picture of a file: its own if it has one, otherwise the usual one for its kind.
-fn load_icon(path: &std::path::Path) -> Handle {
-    let file = wide(&path.to_string_lossy());
+fn load_icon(path: &Path) -> Handle {
+    let ends_in = |path: &Path, ending: &str| path.extension().is_some_and(|found| found.eq_ignore_ascii_case(ending));
+    let target = if ends_in(path, "lnk") { link::read(path).map(|link| link.target) } else { None };
+    let path = target.as_deref().unwrap_or(path);
     unsafe {
-        let (mut icon, mut id) = (null_mut(), 0);
-        if PrivateExtractIconsW(file.as_ptr(), 0, ICON, ICON, &mut icon, &mut id, 1, 0) == 1 && !icon.is_null() {
-            return icon;
-        }
-        if path.extension().is_some_and(|ending| ending.eq_ignore_ascii_case("exe")) {
+        if ends_in(path, "exe") {
+            if let Some(picture) = program_file::picture(path, ICON as usize) {
+                let icon = CreateIconFromResourceEx(picture.as_ptr(), picture.len() as u32, 1, 0x3_0000, ICON, ICON, 0);
+                if !icon.is_null() {
+                    return icon;
+                }
+            }
             // The usual picture for programs. It is shared, and ours gets destroyed later.
             return CopyIcon(LoadIconW(null_mut(), 32512 as *const u16));
         }
+        let file = wide(&path.to_string_lossy());
+        let kind = if path.is_dir() { FILE_ATTRIBUTE_DIRECTORY } else { FILE_ATTRIBUTE_NORMAL };
         let mut info: FileInfo = zeroed();
-        SHGetFileInfoW(file.as_ptr(), 0, &mut info, size_of::<FileInfo>() as u32, SHGFI_ICON);
+        SHGetFileInfoW(file.as_ptr(), kind, &mut info, size_of::<FileInfo>() as u32, SHGFI_ICON | SHGFI_USEFILEATTRIBUTES);
         info.icon
     }
 }
@@ -147,7 +166,7 @@ unsafe extern "system" fn collect(window: Handle, list: isize) -> i32 {
     1
 }
 
-/// Windows with a title bar that belong to other programs.
+/// Visible and minimised windows of other programs, without tool windows such as tooltips and menus.
 fn program_windows() -> Vec<Handle> {
     let mut windows: Vec<Handle> = Vec::new();
     unsafe {
@@ -156,7 +175,7 @@ fn program_windows() -> Vec<Handle> {
         windows.retain(|&window| {
             let mut process = 0;
             GetWindowThreadProcessId(window, &mut process);
-            process != own && IsWindowVisible(window) != 0 && GetWindowLongW(window, GWL_STYLE) as u32 & WS_CAPTION == WS_CAPTION
+            process != own && IsWindowVisible(window) != 0 && GetWindowLongW(window, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW == 0
         });
     }
     windows
@@ -174,18 +193,25 @@ fn look_at_windows() {
     let mut minimised = Vec::new();
     for window in program_windows() {
         unsafe {
-            if IsIconic(window) != 0 {
-                minimised.push(Minimised { window, title: title(window) });
-                continue;
+            let hangs = IsHungAppWindow(window) != 0;
+            let has_title_bar = GetWindowLongW(window, GWL_STYLE) as u32 & WS_CAPTION == WS_CAPTION;
+            if IsIconic(window) != 0 || hangs && has_title_bar {
+                // Nobody can tell whether a window that hangs is minimised, so it is always listed.
+                minimised.push(Minimised { window, title: title(window) + if hangs { " (not responding)" } else { "" } });
             }
             let mut at = Rect::default();
             // While a button is down, somebody may be moving the window.
-            if IsZoomed(window) != 0 || GetAsyncKeyState(VK_LBUTTON) < 0 || GetWindowRect(window, &mut at) == 0 {
+            if !has_title_bar || IsIconic(window) != 0 || IsZoomed(window) != 0 || GetAsyncKeyState(VK_LBUTTON) < 0 || GetWindowRect(window, &mut at) == 0 {
                 continue;
             }
-            if let Some((x, y)) = logic::rescue([at.left, at.top, at.right, at.bottom], screen) {
-                // Without waiting: the program may hang.
+            let Some((x, y)) = logic::rescue([at.left, at.top, at.right, at.bottom], screen) else { continue };
+            if !hangs {
+                // Without waiting, in case it starts to hang now.
                 SetWindowPos(window, null_mut(), x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+            } else if with(|state| !state.rescued.contains(&window)) {
+                // The program never learns its new place, so this is done only once.
+                with(|state| state.rescued.push(window));
+                start::ask_window_manager(window, "windowmove", &format!("{x} {y}"));
             }
         }
     }
@@ -210,6 +236,21 @@ fn look_at_windows() {
     }
 }
 
+/// Takes the keyboard when no window has it: after starting, and after the last window closed.
+fn look_at_keyboard(desktop: Handle) {
+    unsafe {
+        let has_it = GetForegroundWindow();
+        let nobody = has_it.is_null() || has_it == GetDesktopWindow();
+        // Not at once, because a program that just started may be about to take it.
+        if with(|state| { state.without_keyboard = if nobody { state.without_keyboard + 1 } else { 0 }; state.without_keyboard >= 2 }) {
+            // A full-screen program that crashed can leave the mouse locked up.
+            ClipCursor(null());
+            SetForegroundWindow(desktop);
+            SetFocus(desktop);
+        }
+    }
+}
+
 fn write(context: Handle, text: &str, area: Rect, format: u32, colour: u32) {
     let text = wide(text);
     unsafe {
@@ -223,23 +264,24 @@ fn draw_desktop(context: Handle, width: i32, height: i32) {
         let brush = CreateSolidBrush(BACKGROUND);
         FillRect(context, &Rect { left: 0, top: 0, right: width, bottom: height }, brush);
         DeleteObject(brush);
-        let rows = logic::rows(height);
+        let grid = Grid::new((width, height), state.items.len());
+        let (space, icon) = (grid.cell, grid.icon);
         for (index, item) in state.items.iter().enumerate() {
-            let (x, y) = logic::place(index, rows);
+            let (x, y) = grid.place(index);
             if state.selected == Some(index) {
                 let brush = CreateSolidBrush(SELECTION);
-                FillRect(context, &Rect { left: x + 2, top: y + 2, right: x + logic::CELL.0 - 2, bottom: y + logic::CELL.1 - 2 }, brush);
+                FillRect(context, &Rect { left: x + 2, top: y + 2, right: x + space.0 - 2, bottom: y + space.1 - 2 }, brush);
                 DeleteObject(brush);
             }
-            DrawIconEx(context, x + (logic::CELL.0 - ICON) / 2, y + 8, item.icon, ICON, ICON, 0, null_mut(), DI_NORMAL);
-            let area = Rect { left: x + 4, top: y + 60, right: x + logic::CELL.0 - 4, bottom: y + logic::CELL.1 - 4 };
+            DrawIconEx(context, x + (space.0 - icon) / 2, y + 4, item.icon, icon, icon, 0, null_mut(), DI_NORMAL);
+            let area = Rect { left: x + 4, top: y + icon + 8, right: x + space.0 - 4, bottom: y + space.1 - 4 };
             let shadow = Rect { left: area.left + 1, top: area.top + 1, right: area.right + 1, bottom: area.bottom + 1 };
             let format = DT_CENTER | DT_WORDBREAK | DT_EDITCONTROL | DT_END_ELLIPSIS;
             write(context, logic::shown_name(&item.name), shadow, format, BLACK);
             write(context, logic::shown_name(&item.name), area, format, WHITE);
         }
         let corner = Rect { left: width / 2, top: height - 30, right: width - 12, bottom: height - 8 };
-        write(context, &std::env::var("PRETTY_NAME").unwrap_or_default(), corner, DT_RIGHT | DT_SINGLELINE, WHITE);
+        write(context, &state.product[1], corner, DT_RIGHT | DT_SINGLELINE, WHITE);
     });
 }
 
@@ -284,15 +326,15 @@ fn point(long: isize) -> (i32, i32) {
     (long as i16 as i32, (long >> 16) as i16 as i32)
 }
 
-fn select(window: Handle, choose: impl FnOnce(Option<usize>, usize, usize) -> Option<usize>) {
-    let rows = logic::rows(desktop_size().1);
-    with(|state| state.selected = choose(state.selected, state.items.len(), rows));
+fn select(window: Handle, choose: impl FnOnce(Option<usize>, usize, Grid) -> Option<usize>) {
+    let size = desktop_size();
+    with(|state| state.selected = choose(state.selected, state.items.len(), Grid::new(size, state.items.len())));
     unsafe { InvalidateRect(window, null(), 0) };
 }
 
 fn start_selected() {
     if let Some(path) = with(|state| state.selected.and_then(|index| state.items.get(index)).map(|item| state.folder.join(&item.name))) {
-        start::start(path);
+        start::start(path, with(|state| state.product[0].clone()));
     }
 }
 
@@ -305,11 +347,12 @@ unsafe extern "system" fn desktop_procedure(window: Handle, message: u32, wide: 
                 InvalidateRect(window, null(), 0);
             }
             look_at_windows();
+            look_at_keyboard(window);
         }
         WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => {
             let (x, y) = point(long);
             SetFocus(window);
-            select(window, |_, count, rows| logic::icon_at(x, y, count, rows));
+            select(window, |_, count, grid| grid.icon_at(x, y, count));
             if message == WM_LBUTTONDBLCLK {
                 start_selected();
             }
@@ -323,7 +366,7 @@ unsafe extern "system" fn desktop_procedure(window: Handle, message: u32, wide: 
             }
             0x25..=0x28 => {
                 let direction = [Direction::Left, Direction::Up, Direction::Right, Direction::Down][wide - 0x25];
-                select(window, |now, count, rows| logic::neighbour(now, direction, count, rows));
+                select(window, |now, count, grid| logic::neighbour(now, direction, count, grid.rows));
             }
             _ => {}
         },
@@ -355,8 +398,12 @@ unsafe extern "system" fn strip_procedure(window: Handle, message: u32, wide: us
                 (0..count).find(|&n| x < strip_button(n, count, area.right, area.bottom).right).map(|n| state.minimised[n].window)
             });
             if let Some(chosen) = chosen {
-                ShowWindowAsync(chosen, SW_RESTORE);
-                SetForegroundWindow(chosen);
+                if IsHungAppWindow(chosen) != 0 {
+                    start::ask_window_manager(chosen, "windowactivate", "");
+                } else {
+                    ShowWindowAsync(chosen, SW_RESTORE);
+                    SetForegroundWindow(chosen);
+                }
             }
         }
         WM_CLOSE => {}
@@ -381,13 +428,18 @@ unsafe fn make_window(name: &str, procedure: Procedure, extended_style: u32, sty
 fn main() {
     unsafe {
         CoInitializeEx(null(), COINIT_APARTMENTTHREADED);
+        let product = ["NAME", "PRETTY_NAME"].map(|name| std::env::var(name).unwrap_or_default());
+        with(|state| state.product = product);
+        for name in FROM_THE_SYSTEM {
+            std::env::remove_var(name); // programs started from here should not see them
+        }
         let folder = desktop_folder();
         let font = CreateFontW(-13, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, wide("Tahoma").as_ptr());
         with(|state| (state.folder, state.font) = (folder, font));
         look_at_folder();
         let strip = make_window("strip", strip_procedure, WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, 0, (STRIP_BUTTON, STRIP_HEIGHT));
         with(|state| state.strip = strip);
-        let desktop = make_window("desktop", desktop_procedure, WS_EX_TOOLWINDOW, WS_VISIBLE, desktop_size());
+        let desktop = make_window("desktop", desktop_procedure, 0, WS_VISIBLE, desktop_size());
         SetTimer(desktop, 1, LOOK, null());
         let mut message: Message = zeroed();
         while GetMessageW(&mut message, null_mut(), 0, 0) > 0 {

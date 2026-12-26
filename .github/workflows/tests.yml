@@ -59,6 +59,13 @@ jobs:
           cat out/windows.txt
           # The probe only reports, it never judges (FSD 001, C9).
           if grep -iwE 'pass|passed|fail|failed' out/results.txt; then exit 1; fi
+      - name: Make links for the test of the desktop
+        shell: powershell
+        run: |
+          $shell = New-Object -ComObject WScript.Shell
+          foreach ($link in @(('args', 'C:\windows\system32\notepad.exe', 'C:\linked.txt'), ('dead', 'C:\nothing\here.exe', ''))) {
+            $made = $shell.CreateShortcut("$pwd\out\$($link[0]).lnk"); $made.TargetPath = $link[1]; $made.Arguments = $link[2]; $made.Save()
+          }
       - uses: actions/upload-artifact@v7
         with:
           name: windows
@@ -103,11 +110,13 @@ jobs:
           grep 'The program said: crash.exe crashes on purpose' out/crash.txt
       - name: Use the desktop
         run: |
-          mkdir -p out/files && cp out/window.exe out/files/ && cp --sparse=always build/image/root.img build/used.img
+          mkdir -p out/files && cp out/window.exe out/*.lnk out/files/ && cp --sparse=always build/image/root.img build/used.img
           python3 tools/operate_vm.py --image build/image --steps tests/desktop/use.txt --files out/files --out out/use --disk build/used.img
           fsck.ext4 -fn build/used.img
           python3 tools/operate_vm.py --image build/image --steps tests/desktop/again.txt --out out/again --disk build/used.img --size 1920x1080
           { echo; echo '## Measurements'; echo; sed 's/^/- /' out/use/measures.txt; grep -h 'memory in use = [0-9]' out/use/steps.txt | sed 's/^ */- /'; } | tee -a out/report/README.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Try to break the desktop
+        run: python3 tools/operate_vm.py --image build/image --steps tests/desktop/robust.txt --files out/files --out out/robust
       - name: Build with another name
         run: |
           python3 -c 'import json; brand = json.load(open("branding/branding.json")); brand.update(name="Example", id="example"); json.dump(brand, open("build/example.json", "w"))'
