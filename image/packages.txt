@@ -8,4 +8,6 @@ systemd-sysv
 udev
 wine
 wine64
+xserver-xorg-core
+xserver-xorg-input-libinput
 xvfb

@@ -25,12 +25,17 @@ PAUSE_SECONDS = 1
 LAST_LINE = "# finished"
 
 
-def make_job_disk(program, limit, out):
+def make_job_disk(out, notes, files=None, program=None):
+    """Makes the disk that tells the machine what to do. notes: small files, by name."""
     folder = out / "job"
     shutil.rmtree(str(folder), ignore_errors=True)
     folder.mkdir()
-    shutil.copy(str(program), str(folder / "program.exe"))
-    (folder / "limit").write_text(str(limit))
+    if program:
+        shutil.copy(str(program), str(folder / "program.exe"))
+    if files:
+        shutil.copytree(str(files), str(folder / "files"))
+    for name, text in notes.items():
+        (folder / name).write_text(text)
     disk = out / "job.img"
     if disk.exists():
         disk.unlink()
@@ -38,7 +43,8 @@ def make_job_disk(program, limit, out):
     return disk
 
 
-def machine_command(image, job, out):
+def hardware(image, job, out):
+    """The part of the machine that every kind of test needs."""
     fast = os.access("/dev/kvm", os.R_OK | os.W_OK)
     print("run_vm: starting, %s" % ("with KVM" if fast else "without KVM, this is slow"), flush=True)
     return [
@@ -48,8 +54,12 @@ def machine_command(image, job, out):
         "-append", "root=/dev/vda rw quiet console=ttyS0",
         "-drive", "file=%s,format=raw,if=virtio,snapshot=on" % (image / "root.img"),
         "-drive", "file=%s,format=raw,if=virtio,readonly=on" % job,
-        "-serial", "file:%s" % (out / "console.log"), "-serial", "file:%s" % (out / "port.log"),
+        "-serial", "file:%s" % (out / "console.log"),
     ]
+
+
+def machine_command(image, job, out):
+    return hardware(image, job, out) + ["-serial", "file:%s" % (out / "port.log")]
 
 
 def read_port(log):
@@ -119,7 +129,7 @@ def main():
     args = parser.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    job = make_job_disk(args.program, args.limit, out)
+    job = make_job_disk(out, {"limit": str(args.limit)}, program=args.program)
     problem = run(machine_command(args.image.resolve(), job, out), out, args.limit)
     if problem:
         print("run_vm: FAIL, %s" % problem)

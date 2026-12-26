@@ -101,6 +101,11 @@ jobs:
           grep 'did not end within 20 seconds' out/hang.txt
           grep 'crashed or failed' out/crash.txt
           grep 'The program said: crash.exe crashes on purpose' out/crash.txt
+      - name: Operate a program with the mouse and the keyboard
+        run: |
+          before=$(sha256sum build/image/root.img)
+          python3 tools/operate_vm.py --image build/image --steps tests/desktop/editor.txt --out out/editor
+          test "$before" = "$(sha256sum build/image/root.img)"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -110,3 +115,5 @@ jobs:
             out/*.txt
             out/*/results.txt
             out/*/console.log
+            out/*/steps.txt
+            out/*/*.png

@@ -1,5 +1,6 @@
 #!/bin/bash
-# Runs program.exe from the job disk with Wine and reports to the host.
+# Runs program.exe from the job disk with Wine and reports to the host. If the
+# disk asks for it, carries out commands from the host instead (FSD 004).
 #
 # The results go to the second serial port, error messages to the console.
 job=/run/job
@@ -17,6 +18,18 @@ stty -F $port raw -echo
 echo RUN-BEGIN > $port
 mkdir -p $job
 mount -o ro LABEL=job $job || finish no-job-disk
+
+if [ -e $job/operate ]; then
+  exec 3<> $port
+  echo READY >&3
+  # Each line is one command, in base64 so that it stays in one piece.
+  while read -r command <&3; do
+    answer=$(base64 -d <<< "$command" | bash 2>&1 < /dev/null)
+    printf '%s\nEND %s\n' "$answer" $? >&3
+  done
+  exit
+fi
+
 limit=$(cat $job/limit)
 . /etc/os-release
 

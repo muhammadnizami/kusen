@@ -1,0 +1,18 @@
+# FSD 004, C1 and C4: type a sentence into a Windows program, save it and switch off.
+run systemd-run --unit=screen Xorg :0 -nolisten tcp -ac vt7
+until 30 test -S /tmp/.X11-unix/X0
+run systemd-run --unit=editor --uid=user --setenv=HOME=/home/user --setenv=DISPLAY=:0 --setenv=WINEDEBUG=-all "--setenv=WINEDLLOVERRIDES=mscoree,mshtml=" wine explorer /desktop=Test,1280x800 notepad 'C:\note.txt'
+until 90 pgrep -f 'notepad\.exe'
+still 60
+picture question
+keys ret
+still 20
+click 400 300
+type Kusen types: Hello, World 123
+picture editor
+keys ctrl+s
+until 10 test -s /home/user/.wine/drive_c/note.txt
+run cat /home/user/.wine/drive_c/note.txt
+expect Kusen types: Hello, World 123
+power-button
+off 60
