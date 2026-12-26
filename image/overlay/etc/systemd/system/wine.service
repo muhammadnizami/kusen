@@ -1,0 +1,18 @@
+[Unit]
+Description=The part of Wine that all Windows programs share
+After=screen.service
+StartLimitIntervalSec=0
+
+[Service]
+User=user
+Environment=WINEDEBUG=-all
+ExecStartPre=/usr/bin/rm -rf /tmp/.wine-1000
+ExecStart=/usr/local/bin/wineserver --foreground --persistent
+# This way it still writes the registry.
+KillSignal=SIGINT
+ExecStopPost=/usr/local/lib/desktop/end-programs
+Restart=always
+RestartSec=0.2
+
+[Install]
+WantedBy=multi-user.target

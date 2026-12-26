@@ -1,6 +1,6 @@
 [Unit]
 Description=The desktop
-After=screen.service window-manager.service
+After=screen.service window-manager.service wine.service
 StartLimitIntervalSec=0
 
 [Service]
@@ -11,6 +11,7 @@ Environment="WINEDLLOVERRIDES=mscoree,mshtml=;winedbg.exe=d" WINEDEBUG=-all
 # The name and version that the desktop shows.
 EnvironmentFile=/etc/os-release
 ExecStartPre=/usr/local/lib/desktop/wait-for-screen
+ExecStartPre=/usr/local/lib/desktop/wait-for-wine
 ExecStart=/usr/local/bin/wine /usr/local/lib/desktop/desktop.exe
 Restart=always
 RestartSec=0.2

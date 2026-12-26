@@ -19,7 +19,7 @@ keys alt+f4
 until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
 
 # R14: half a program in the folder, and one that arrives slowly.
-run cd /home/user/Desktop; from=$(find /usr/lib -name notepad.exe | grep x86_64 | head -1); size=$(stat -Lc %s $from); echo $from $size; for part in 5 20 40 60 80 99; do head -c $((size * part / 100)) $from > part$part.exe; done; for n in $(seq 0 19); do dd if=$from bs=$((size / 20 + 1)) skip=$n count=1 2>/dev/null >> slow.exe; sleep 0.2; done; cmp $from slow.exe
+run cd /home/user/Desktop; from=/usr/local/lib/wine/x86_64-windows/notepad.exe; size=$(stat -Lc %s $from); echo $from $size; for part in 5 20 40 60 80 99; do head -c $((size * part / 100)) $from > part$part.exe; done; for n in $(seq 0 19); do dd if=$from bs=$((size / 20 + 1)) skip=$n count=1 2>/dev/null >> slow.exe; sleep 0.2; done; cmp $from slow.exe
 wait 2
 picture robust-half-programs
 run pgrep -f 'desktop[.]exe' | diff /run/desktop -
@@ -112,5 +112,19 @@ wait 3
 double-click 50 52
 until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
 picture robust-after-screen-crash
+
+# FSD 005, R12: the part of Wine that all programs share crashes, while a program is open.
+run pgrep -f 'desktop[.]exe' > /run/desktop; pgrep -f 'normal[.]exe' > /run/program && pkill -9 -x wineserver
+mark
+until 30 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$' && ! pgrep -f 'desktop[.]exe' | grep -qxFf /run/desktop
+measure the desktop is back after Wine crashed
+run ! ps -p $(paste -sd, /run/program)
+wait 3
+double-click 50 52
+until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+picture robust-after-wine-crash
+run test $(pgrep -x wineserver | wc -l) = 1 && systemctl is-active wine.service
+
+# FSD 005, R13: with a program open, the machine is off within 20 seconds.
 power-button
-off 60
+off 20

@@ -1,0 +1,7 @@
+#!/bin/sh
+# Waits up to 30 seconds until Wine's service is ready, so that no second one is started.
+for _ in $(seq 300); do
+  pgrep -u user -x wineserver > /dev/null && ls /tmp/.wine-*/server-*/socket > /dev/null 2>&1 && exit
+  sleep 0.1
+done
+exit 1

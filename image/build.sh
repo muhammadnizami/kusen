@@ -41,7 +41,7 @@ missing=$(chroot "$root" sh -c 'cd /usr/local && { ldd bin/wine bin/wineserver l
 if [ -n "$missing" ]; then echo "image/build.sh: Wine needs libraries that are not in image/packages.txt:" $missing >&2; exit 1; fi
 
 cp -r --no-preserve=ownership "$here/overlay/." "$root/"
-chmod 755 "$root/usr/local/lib/test-run/run" "$root/usr/local/lib/desktop/wait-for-screen"
+chmod 755 "$root/usr/local/lib/test-run/run" "$root"/usr/local/lib/desktop/*
 cp "$CARGO_TARGET_DIR/x86_64-pc-windows-gnu/release/desktop.exe" "$root/usr/local/lib/desktop/"
 rm -f "$root/etc/os-release"
 cat > "$root/etc/os-release" <<END
@@ -55,7 +55,7 @@ HOME_URL="$(brand website)"
 END
 brand id > "$root/etc/hostname"
 chroot "$root" useradd --create-home --shell /bin/bash user
-chroot "$root" systemctl enable --quiet test-run.service screen.service window-manager.service desktop.service
+chroot "$root" systemctl enable --quiet test-run.service screen.service window-manager.service wine.service desktop.service
 chroot "$root" systemctl mask --quiet getty@tty1.service
 # Sets up Wine once here instead of at every first start.
 chroot "$root" runuser -u user -- mkdir /home/user/Desktop

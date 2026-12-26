@@ -137,4 +137,4 @@ picture C11-back
 run cd /home/user/Desktop && sha256sum * | diff /run/before -
 run ps -eo user,args | grep '[.]exe'
 power-button
-off 60
+off 20

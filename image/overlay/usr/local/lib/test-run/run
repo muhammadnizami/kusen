@@ -10,6 +10,7 @@ port=/dev/ttyS1
 as_user=(runuser -u user -- env HOME=/home/user DISPLAY=:0 WINEDEBUG=-all WINEDLLOVERRIDES='mscoree,mshtml=;winedbg.exe=d')
 
 finish() {
+  /usr/local/lib/desktop/end-programs
   printf '\nRUN-END %s\n' "$1" > $port
   exit
 }

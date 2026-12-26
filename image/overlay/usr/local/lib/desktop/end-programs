@@ -1,0 +1,9 @@
+#!/bin/sh
+# Ends every Windows program. A program that waits in the kernel (NTSYNC) does not notice that
+# Wine has ended. It would stay, with a dead window, and delay switching off (FSD 005, R12 and R13).
+for program in /proc/[0-9]*; do
+  case $(readlink "$program/exe") in
+    /usr/local/bin/wine* | /usr/local/lib/wine/*) kill -9 "${program#/proc/}" ;;
+  esac
+done 2> /dev/null
+exit 0
