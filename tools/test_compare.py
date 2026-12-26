@@ -239,8 +239,8 @@ class CaseList(unittest.TestCase):
     folder = compare.ROOT / "tests" / "conformance"
 
     def test_every_case_in_the_probe_is_explained(self):
-        source = (self.folder / "src" / "cases.rs").read_text(encoding="utf-8")
-        groups = "path|file|string|time|number|memory|module|environment"
+        source = "".join(path.read_text(encoding="utf-8") for path in (self.folder / "src").glob("*.rs"))
+        groups = "path|file|string|time|number|memory|module|environment|mouse|start|icon|window|process"
         in_probe = set(re.findall(r'"((?:%s)\.[a-z0-9_]+)"' % groups, source))
         explained = json.loads((self.folder / "cases.json").read_text(encoding="utf-8"))
         self.assertEqual(in_probe, set(explained))

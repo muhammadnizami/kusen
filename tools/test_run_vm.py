@@ -54,6 +54,7 @@ class Run(unittest.TestCase):
 
     def test_job_disk_that_cannot_be_read(self):
         self.assertIn("could not read the job disk", self.run_machine("RUN-BEGIN\n\nRUN-END no-job-disk\n")[0])
+        self.assertIn("could not start its screen", self.run_machine("RUN-BEGIN\n\nRUN-END no-screen\n")[0])
 
     def test_machine_that_hangs(self):
         start = time.time()

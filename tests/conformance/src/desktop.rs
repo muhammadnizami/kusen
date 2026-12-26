@@ -43,20 +43,20 @@ fn starting(emit: Emit, folder: &Path) {
     let mut other_processor = own.clone();
     let header = u32::from_le_bytes(own[0x3C..0x40].try_into().unwrap()) as usize;
     other_processor[header + 4..header + 6].copy_from_slice(&0xAA64u16.to_le_bytes()); // ARM64
-    let files: [(&str, Option<&[u8]>); 5] = [
-        ("missing", None),
-        ("empty", Some(b"")),
-        ("text", Some(b"This is a text file, not a program.\r\n")),
-        ("cut_off", Some(&own[..1024])),
-        ("other_processor", Some(&other_processor)),
+    let files: [(&str, &str, Option<&[u8]>); 5] = [
+        ("start.missing", "start.missing_from_desktop", None),
+        ("start.empty", "start.empty_from_desktop", Some(b"")),
+        ("start.text", "start.text_from_desktop", Some(b"This is a text file, not a program.\r\n")),
+        ("start.cut_off", "start.cut_off_from_desktop", Some(&own[..1024])),
+        ("start.other_processor", "start.other_processor_from_desktop", Some(&other_processor)),
     ];
-    for (name, content) in files {
-        let path = folder.join(format!("{name}.exe"));
+    for (direct, from_desktop, content) in files {
+        let path = folder.join(format!("{direct}.exe"));
         if let Some(content) = content {
             std::fs::write(&path, content).expect("cannot write a test program");
         }
-        emit(&format!("start.{name}"), start(&path));
-        emit(&format!("start.{name}_from_desktop"), start_like_the_desktop(&path));
+        emit(direct, start(&path));
+        emit(from_desktop, start_like_the_desktop(&path));
     }
     emit("start.folder", start(folder));
 }
@@ -165,8 +165,16 @@ fn icons(emit: Emit, folder: &Path) {
         other => format!("another one: {other}"),
     });
     // A negative number asks for the icon with that number in the file.
-    for size in [16, 24, 32, 40, 64, 128, 256] {
-        emit(&format!("icon.size_{size}"), format!("the picture with {} pixels", pick(-5, size)));
+    for (id, size) in [
+        ("icon.size_16", 16),
+        ("icon.size_24", 24),
+        ("icon.size_32", 32),
+        ("icon.size_40", 40),
+        ("icon.size_64", 64),
+        ("icon.size_128", 128),
+        ("icon.size_256", 256),
+    ] {
+        emit(id, format!("the picture with {} pixels", pick(-5, size)));
     }
     emit("icon.colours", match pick(-7, 32).as_str() {
         "124" => "24 bits".into(),

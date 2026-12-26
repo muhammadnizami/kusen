@@ -3,5 +3,50 @@
     "windows": "error 87",
     "ours": "133221024000000000",
     "reason": "Wine 10 accepts the date and returns 1 March 2023. Work item [9](https://github.com/muhammadnizami/kusen/issues/9)."
+  },
+  "start.empty_from_desktop": {
+    "windows": "error 193",
+    "ours": "error 6",
+    "reason": "Wine 10 loses the real reason. Work item [22](https://github.com/muhammadnizami/kusen/issues/22)."
+  },
+  "start.text": {
+    "windows": "error 216",
+    "ours": "error 193",
+    "reason": "Wine 10 says that it is not a program, Windows that it is for another kind of computer. Work item [22](https://github.com/muhammadnizami/kusen/issues/22)."
+  },
+  "start.text_from_desktop": {
+    "windows": "error 216",
+    "ours": "error 6",
+    "reason": "Wine 10 loses the real reason. Work item [22](https://github.com/muhammadnizami/kusen/issues/22)."
+  },
+  "start.cut_off_from_desktop": {
+    "windows": "error 193",
+    "ours": "error 6",
+    "reason": "Wine 10 loses the real reason. Work item [22](https://github.com/muhammadnizami/kusen/issues/22)."
+  },
+  "start.other_processor": {
+    "windows": "error 216",
+    "ours": "error 193",
+    "reason": "Wine 10 says that it is not a program, Windows that it is for another kind of computer. Work item [22](https://github.com/muhammadnizami/kusen/issues/22)."
+  },
+  "start.other_processor_from_desktop": {
+    "windows": "error 216",
+    "ours": "error 6",
+    "reason": "Wine 10 loses the real reason. Work item [22](https://github.com/muhammadnizami/kusen/issues/22)."
+  },
+  "start.folder": {
+    "windows": "error 5",
+    "ours": "error 6",
+    "reason": "Wine 10 gives another reason than \"not allowed\". Work item [22](https://github.com/muhammadnizami/kusen/issues/22)."
+  },
+  "icon.size_24": {
+    "windows": "the picture with 32 pixels",
+    "ours": "the picture with 16 pixels",
+    "reason": "Wine 10 enlarges the smaller picture instead of shrinking the bigger one. Work item [23](https://github.com/muhammadnizami/kusen/issues/23)."
+  },
+  "icon.size_128": {
+    "windows": "the picture with 256 pixels",
+    "ours": "the picture with 48 pixels",
+    "reason": "Wine 10 enlarges the smaller picture instead of shrinking the bigger one. Work item [23](https://github.com/muhammadnizami/kusen/issues/23)."
   }
 }

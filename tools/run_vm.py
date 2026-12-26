@@ -82,6 +82,8 @@ def explain(status, results, limit):
         return "the virtual machine stopped or hung before the program ended"
     if status == "no-job-disk":
         return "the virtual machine could not read the job disk"
+    if status == "no-screen":
+        return "the virtual machine could not start its screen"
     return "the program crashed or failed, it ended with status %s" % status
 
 
