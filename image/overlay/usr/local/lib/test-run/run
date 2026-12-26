@@ -24,7 +24,7 @@ if [ -e $job/operate ]; then
   echo READY >&3
   # Each line is one command, in base64 so that it stays in one piece.
   while read -r command <&3; do
-    answer=$(base64 -d <<< "$command" | bash 2>&1 < /dev/null)
+    answer=$(bash -c "$(base64 -d <<< "$command")" 2>&1 < /dev/null)
     printf '%s\nEND %s\n' "$answer" $? >&3
   done
   exit

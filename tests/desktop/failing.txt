@@ -1,0 +1,5 @@
+# FSD 004, C2: this run has to fail at the third step.
+run echo one
+expect one
+run echo two; false
+run echo three
