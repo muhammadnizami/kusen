@@ -38,6 +38,6 @@ It reads every version of every file in a push and stops the usual kinds of pass
 
 ## Licence
 
-[MIT](LICENSE): use it, change it, rename it, sell it. Linux, Wine and other bundled software keep their own licences.
+[MIT](LICENSE): use it, change it, rename it, sell it. Our changes to Wine in `wine/patches/` have [Wine's licence](wine/patches/LICENSE), LGPL 2.1 or later. Linux, Wine and other bundled software keep their own licences.
 
 Kusen is not affiliated with or endorsed by Microsoft. Windows is a trademark of the Microsoft group of companies.

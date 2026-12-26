@@ -28,7 +28,7 @@ SHORTEST_EXPLANATION = 10
 
 LABELS = {
     "system": "System", "version": "Windows version that programs see",
-    "probe": "Test program (SHA-256)", "kernel": "Kernel", "wine": "Wine",
+    "probe": "Test program (SHA-256)", "kernel": "Kernel", "wine": "Wine", "ntsync": "NTSYNC",
     "network": "Network connection",
 }
 REQUIRED = ("system", "version", "probe")

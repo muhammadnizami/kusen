@@ -55,6 +55,7 @@ network=$(ls /sys/class/net | grep -vx lo | paste -sd' ')
   echo "# probe = $(sha256sum < $job/program.exe | cut -d' ' -f1)"
   echo "# kernel = Linux $(uname -r)"
   echo "# wine = $("${as_user[@]}" wine --version)"
+  echo "# ntsync = $([ -c /dev/ntsync ] && echo yes || echo no)"
   echo "# network = ${network:-none}"
   cat /run/output
 } > $port

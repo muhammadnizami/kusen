@@ -11,6 +11,8 @@ ExecStartPre=/usr/local/lib/desktop/wait-for-screen
 ExecStartPre=/usr/bin/xsetroot -solid "#1E3C5A"
 ExecStart=/usr/bin/openbox --config-file /usr/local/share/desktop/openbox.xml
 Restart=always
+# So that switching off never waits long for it (FSD 005, R13).
+TimeoutStopSec=5
 RestartSec=0.2
 
 [Install]

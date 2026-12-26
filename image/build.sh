@@ -35,10 +35,7 @@ tar -xzf "$wine" -C "$root"
 mkdir -p "$root/usr/local/share/fonts"
 ln -s ../wine/fonts "$root/usr/local/share/fonts/wine"
 chroot "$root" ldconfig
-missing=$(chroot "$root" sh -c 'cd /usr/local && { ldd bin/wine bin/wineserver lib/wine/x86_64-unix/*.so | sed -n "s/^[[:space:]]*\(.*\) => not found.*/\1/p"
-  ldconfig -p | sed "s/^[[:space:]]*//; s/ .*//" | sort -u | comm -13 - share/wine/needed-libraries; } | sort -u |
-  while read -r name; do [ -e "lib/wine/x86_64-unix/$name" ] || echo "$name"; done')
-if [ -n "$missing" ]; then echo "image/build.sh: Wine needs libraries that are not in image/packages.txt:" $missing >&2; exit 1; fi
+bash "$here/check-libraries" "$root"
 
 cp -r --no-preserve=ownership "$here/overlay/." "$root/"
 chmod 755 "$root/usr/local/lib/test-run/run" "$root"/usr/local/lib/desktop/*

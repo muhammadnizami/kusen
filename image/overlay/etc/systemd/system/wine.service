@@ -12,6 +12,8 @@ ExecStart=/usr/local/bin/wineserver --foreground --persistent
 KillSignal=SIGINT
 ExecStopPost=/usr/local/lib/desktop/end-programs
 Restart=always
+# So that switching off never waits long for it (FSD 005, R13).
+TimeoutStopSec=5
 RestartSec=0.2
 
 [Install]

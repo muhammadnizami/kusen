@@ -8,8 +8,11 @@ ExecStartPre=/usr/bin/udevadm wait --timeout=30 /dev/dri/card0
 ExecStart=/usr/bin/Xorg :0 vt1 -nolisten tcp -noreset -s 0
 # Programs lose their windows when the screen stops, but parts of Wine stay behind and
 # would keep the desktop from starting again.
-ExecStopPost=/usr/local/lib/desktop/end-programs
+# This writes the registry first. wine.service then ends what is left.
+ExecStopPost=-/usr/sbin/runuser -u user -- env HOME=/home/user /usr/local/bin/wineserver -k
 Restart=always
+# So that switching off never waits long for it (FSD 005, R13).
+TimeoutStopSec=5
 RestartSec=1
 
 [Install]

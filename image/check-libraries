@@ -1,0 +1,26 @@
+#!/bin/bash
+# Stops with an error if a library that our Wine uses is missing in a system (FSD 005, R4).
+#
+# Usage: image/check-libraries FOLDER-OF-THE-SYSTEM    needs root
+set -euo pipefail
+case ${1:---help} in -*) sed -n '2,/^set /{s/^# \{0,1\}//p}' "$0"; exit 2 ;; esac
+root=$1
+own=/usr/local/lib/wine/x86_64-unix
+# Libraries that Wine is linked to. ldd also ends with an error for a file that needs none, so its answer is checked instead.
+linked=$(chroot "$root" sh -c "ldd /usr/local/bin/wine /usr/local/bin/wineserver $own/*.so" || true)
+grep -q 'libc.so.6 => /' <<< "$linked" || { echo "check-libraries: ldd does not work in $root" >&2; exit 1; }
+# Libraries that Wine opens by name while it runs. wine/build.sh writes the list.
+opened=$(cat "$root/usr/local/share/wine/needed-libraries")
+present=$(chroot "$root" ldconfig -p)
+missing=()
+for name in $(awk '/=> not found/ {print $1}' <<< "$linked" | sort -u); do
+  # Wine finds its own parts by itself.
+  [ -e "$root$own/$name" ] || missing+=("$name")
+done
+for name in $opened; do
+  grep -qF "	$name (" <<< "$present" || missing+=("$name")
+done
+if [ ${#missing[@]} -gt 0 ]; then
+  echo "check-libraries: Wine needs libraries that are not in image/packages.txt: ${missing[*]}" >&2
+  exit 1
+fi

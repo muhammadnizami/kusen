@@ -14,6 +14,8 @@ ExecStartPre=/usr/local/lib/desktop/wait-for-screen
 ExecStartPre=/usr/local/lib/desktop/wait-for-wine
 ExecStart=/usr/local/bin/wine /usr/local/lib/desktop/desktop.exe
 Restart=always
+# So that switching off never waits long for it (FSD 005, R13).
+TimeoutStopSec=5
 RestartSec=0.2
 # Programs that were started from the desktop stay open when it crashes.
 KillMode=process

@@ -3,7 +3,7 @@
 # Needs Debian 13 with the packages in packages.txt. Takes about half an hour.
 #
 # Usage: wine/build.sh OUTPUT-FOLDER    writes wine-VERSION-CODE.tar.gz and prints its path
-# The code stands for everything in this folder, so a finished build is used again until something changes.
+# The code stands for everything in this folder except *.md, so a finished build is used again until something changes.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 case ${1:---help} in -*) sed -n '2,/^set /{s/^# \{0,1\}//p}' "$0"; exit 2 ;; esac
@@ -28,7 +28,9 @@ printf '#include <linux/ntsync.h>\n#ifdef NTSYNC_IOC_EVENT_READ\ncomplete\n#endi
   tar -xf "$work/$name" -C "$work/source" --strip-components=1
   cd "$work/source"
   for change in "$here"/patches/*.patch; do
-    patch -p1 --fuzz=0 --no-backup-if-mismatch < "$change" || stop "$(basename "$change") does not fit Wine $VERSION"
+    # patch also accepts lines that have moved, and says so.
+    fits=$(patch -p1 --fuzz=0 --no-backup-if-mismatch < "$change") && ! grep offset <<< "$fits" ||
+      stop "$(basename "$change") does not fit Wine $VERSION: $fits"
   done
 
   # What is named here has to be found, or configure stops. --without: see "Not included" in FSD 005.

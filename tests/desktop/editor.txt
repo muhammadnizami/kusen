@@ -25,4 +25,4 @@ until 10 test -s /home/user/.wine/drive_c/note.txt
 run echo -n 'The test wrote: Hello, World 123' | cmp - /home/user/.wine/drive_c/note.txt
 run cat /home/user/.wine/drive_c/note.txt
 power-button
-off 60
+off 20

@@ -62,10 +62,10 @@ jobs:
               cat out/results.txt
             } > out/windows$size.txt
             cat out/windows$size.txt
+            # The probe only reports, it never judges (FSD 001, C9).
+            if grep -iwE 'pass|passed|fail|failed' out/results.txt; then exit 1; fi
           done
           out/speed.exe | tee out/speed-windows.txt
-          # The probe only reports, it never judges (FSD 001, C9).
-          if grep -iwE 'pass|passed|fail|failed' out/results.txt; then exit 1; fi
       - name: Make links for the test of the desktop
         shell: powershell
         run: |
@@ -89,7 +89,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: build/wine
-          key: wine-${{ hashFiles('wine/**') }}
+          key: wine-${{ hashFiles('wine/**', '!wine/*.md') }}
       - name: Install the build tools
         if: steps.finished.outputs.cache-hit != 'true'
         run: |
@@ -111,6 +111,8 @@ jobs:
           refuses checksum 'another checksum'
           cp -r wine build/patch && sed 's/tfTimeFields/changed/' wine/patches/0001-*.patch > build/patch/patches/0002-wrong.patch
           refuses patch '0002-wrong.patch does not fit'
+          cp -r wine build/moved && sed -i 's/^@@ -167,7 +167,7 @@/@@ -160,7 +160,7 @@/' build/moved/patches/0001-*.patch
+          refuses moved '0001-refuse-29-february-in-other-years.patch does not fit'
       - name: Build Wine
         if: steps.finished.outputs.cache-hit != 'true'
         run: bash wine/build.sh build/wine
@@ -129,7 +131,7 @@ jobs:
       - uses: actions/cache/restore@v6
         with:
           path: build/wine
-          key: wine-${{ hashFiles('wine/**') }}
+          key: wine-${{ hashFiles('wine/**', '!wine/*.md') }}
           fail-on-cache-miss: true
       - name: Install the build tools
         run: apt-get update -q && apt-get install -yq --no-install-recommends ca-certificates e2fsprogs gcc-mingw-w64-x86-64 gpg mmdebstrap python3 qemu-system-x86 rustup sbsigntool
@@ -139,10 +141,31 @@ jobs:
           path: out
       - name: Build the test image
         run: bash image/build.sh build/image
-      - name: The kernel is Debian's, signed and newer than the one of the release
+      - name: The kernel is the newest one from Debian's backports, unchanged and signed
+        shell: bash
         run: |
           sbverify --list build/image/vmlinuz | tee out/signature.txt
           grep 'Debian Secure Boot Signer' out/signature.txt
+          echo 'deb http://deb.debian.org/debian trixie-backports main' > /etc/apt/sources.list.d/backports.list
+          apt-get update -q
+          version=$(apt-cache show linux-image-amd64/trixie-backports | grep -om1 'linux-image-[0-9][^ ]*')
+          mkdir build/kernel && cd build/kernel
+          apt-get download "$version" "${version/image/binary}"
+          for package in *.deb; do dpkg -x "$package" .; done
+          find . -name 'vmlinuz-*'
+          cmp "$(find . -name 'vmlinuz-*' -type f)" ../image/vmlinuz
+      - name: A missing library stops the build of the image
+        shell: bash
+        run: |
+          cp --sparse=always build/image/root.img build/missing.img
+          mkdir build/missing && mount -o loop build/missing.img build/missing
+          bash image/check-libraries build/missing
+          rm build/missing/usr/lib/x86_64-linux-gnu/libXcursor.so.1* build/missing/usr/lib/x86_64-linux-gnu/libusb-1.0.so.0*
+          chroot build/missing ldconfig
+          if bash image/check-libraries build/missing 2> out/missing-library.txt; then exit 1; fi
+          umount build/missing; rm build/missing.img
+          cat out/missing-library.txt
+          grep 'libusb-1.0.so.0 .*libXcursor.so.1' out/missing-library.txt
       - name: Run the probe in the virtual machine
         run: |
           python3 tools/run_vm.py --image build/image --program out/probe.exe --out out/vm
@@ -159,6 +182,7 @@ jobs:
         run: |
           python3 tools/compare.py --windows out/windows32.txt --ours out/vm32/results.txt --report out/report32/README.md \
             --known tests/conformance/known-differences-32-bit.json --commit "$GITHUB_SHA"
+          grep '^# ntsync = yes' out/vm/results.txt && grep '^# ntsync = no' out/vm-without/results.txt
           diff <(grep -v '^#' out/vm/results.txt) <(grep -v '^#' out/vm-without/results.txt)
       - name: A program that hangs or crashes is reported
         run: |
@@ -177,6 +201,8 @@ jobs:
         run: |
           python3 tools/run_vm.py --image build/image --program out/speed.exe --out out/speed
           python3 tools/run_vm.py --image build/image --program out/speed.exe --out out/speed-without --kernel=modprobe.blacklist=ntsync
+          grep '^# ntsync = yes' out/speed/results.txt && grep '^# ntsync = no' out/speed-without/results.txt
+          for results in out/speed/results.txt out/speed-without/results.txt; do test "$(grep -c ' = .*microseconds' $results)" = 3; done
           {
             echo; echo '## How long threads wait for each other'; echo
             echo '| Measurement | With NTSYNC | Without |'; echo '|---|---|---|'

@@ -102,7 +102,8 @@ wait 3
 picture robust-many-icons
 run rm /home/user/Desktop/*; cp /run/job/files/window.exe /home/user/Desktop/normal.exe
 
-# The screen itself crashes. The desktop comes back and works.
+# The screen itself crashes. The desktop comes back and works, and a setting that was just changed is still there.
+run runuser -u user -- env HOME=/home/user DISPLAY=:0 WINEDEBUG=-all wine reg add 'HKCU\Software\Test' /v kept /d yes /f
 run pgrep -f 'desktop[.]exe' | diff /run/desktop - && pkill -9 Xorg
 mark
 wait 2
@@ -112,11 +113,12 @@ wait 3
 double-click 50 52
 until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
 picture robust-after-screen-crash
+run grep '"kept"="yes"' /home/user/.wine/user.reg
 
 # FSD 005, R12: the part of Wine that all programs share crashes, while a program is open.
 run pgrep -f 'desktop[.]exe' > /run/desktop; pgrep -f 'normal[.]exe' > /run/program && pkill -9 -x wineserver
 mark
-until 30 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$' && ! pgrep -f 'desktop[.]exe' | grep -qxFf /run/desktop
+until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$' && ! pgrep -f 'desktop[.]exe' | grep -qxFf /run/desktop
 measure the desktop is back after the shared part of wine crashed
 run ! ps -p $(paste -sd, /run/program)
 wait 3

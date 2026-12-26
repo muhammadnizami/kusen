@@ -8,4 +8,4 @@ double-click 50 468
 until 30 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
 picture C6-window
 power-button
-off 60
+off 20
