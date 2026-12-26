@@ -1,0 +1,29 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name "^desktop$"
+wait 2
+run cd /home/user/Desktop; for i in $(seq -w 1 95); do cp /run/job/files/window.exe "Program $i.exe"; done; chown user *; true
+wait 4
+picture I-95
+run bash /run/job/files/s; true
+run p=$(pgrep -f "desktop[.]exe"|tail -1); a=$(cut -d" " -f14,15 /proc/$p/stat); sleep 10; echo "idle, clock ticks before $a, after 10 s: $(cut -d" " -f14,15 /proc/$p/stat)"; true
+run p=$(pgrep -f "desktop[.]exe"|tail -1); grep VmRSS /proc/$p/status; for i in $(seq 90); do echo x >> "/home/user/Desktop/Program 01.exe"; sleep 0.6; done; grep VmRSS /proc/$p/status; cut -d" " -f14,15 /proc/$p/stat; true
+run p=$(pgrep -f "desktop[.]exe"|tail -1); for i in $(seq 90); do echo x >> "/home/user/Desktop/Program 01.exe"; sleep 0.6; done; grep VmRSS /proc/$p/status; cut -d" " -f14,15 /proc/$p/stat; true
+picture I-after-reloading
+run cd /home/user/Desktop; rm -rf ./*; cp /run/job/files/window.exe "A very long name of a program that does not fit below the icon in any way.exe"; cp /run/job/files/window.exe Averylongnameofaprogramwithoutanyspacesatall.exe; cp /run/job/files/window.exe "日本語プログラム.exe"; cp /run/job/files/window.exe "العربية.exe"; cp /run/job/files/window.exe "Русский & more.exe"; cp /run/job/files/notepad.exe notepad.exe; cp /run/job/files/notepad.exe .hidden.exe; echo > desktop.ini; mkdir "A folder"; echo x > letter.txt; cp /run/job/files/l/notepad.lnk "My link.lnk"; echo > document.pdf; chown user * .hidden.exe; ls -A; true
+wait 2
+picture I-names
+run cd /home/user/Desktop; rm -rf ./* .hidden.exe; cp /run/job/files/window.exe a.exe; cp /run/job/files/window.exe b.exe; chown user *; true
+wait 2
+click 50 156
+wait 1
+run rm /home/user/Desktop/b.exe; true
+wait 1
+keys ret
+wait 2
+picture I-selected-removed
+run bash /run/job/files/s; true
+run mv /home/user/Desktop /home/user/Desktop-away; true
+wait 2
+picture I-folder-away
+run mv /home/user/Desktop-away /home/user/Desktop; ls /home/user/Desktop; true
+wait 2
+picture I-folder-back

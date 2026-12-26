@@ -1,0 +1,11 @@
+#!/bin/bash
+# Says which windows are visible and which programs run.
+export DISPLAY=:0
+for id in $(xdotool search --onlyvisible --name '.' 2>/dev/null); do
+  unset X Y WIDTH HEIGHT; eval "$(xdotool getwindowgeometry --shell $id 2>/dev/null)"
+  echo "$id [$(xdotool getwindowname $id 2>/dev/null)] $X,$Y ${WIDTH}x$HEIGHT"
+done
+echo "active: $(xdotool getactivewindow getwindowname 2>&1 | tail -1)"
+echo "services: $(systemctl is-active screen window-manager desktop | paste -sd' ')"
+ps -eo pid,etimes,time,rss,args | grep '[.]exe' | grep -v system32 | cut -c1-110
+exit 0

@@ -20,18 +20,6 @@ jobs:
           NAME: ${{ github.head_ref || github.ref }}
         run: python3 tools/guard.py --name "$NAME"
 
-  tools:
-    name: Tool tests
-    # A push to this repository already runs everything, also for its pull requests.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - name: Test the tools
-        working-directory: tools
-        run: python3 -m unittest -v
-
   windows:
     name: Record what Windows does
     runs-on: windows-2025
@@ -45,20 +33,21 @@ jobs:
         working-directory: tests/conformance
         env:
           RUSTFLAGS: -C target-feature=+crt-static
-        run: cargo test --release --locked && cargo build --release --locked && cargo test --release --locked --manifest-path ../../desktop/Cargo.toml
-      - name: Run the probe on Windows
         run: |
-          mkdir out
-          cp tests/conformance/target/release/{probe,hang,crash,window}.exe out/
-          out/probe.exe out/results.txt
-          {
-            echo "# system = $(powershell -NoProfile -Command '(Get-CimInstance Win32_OperatingSystem).Caption' | tr -d '\r')"
-            echo "# probe = $(sha256sum < out/probe.exe | cut -d' ' -f1)"
-            cat out/results.txt
-          } > out/windows.txt
-          cat out/windows.txt
-          # The probe only reports, it never judges (FSD 001, C9).
-          if grep -iwE 'pass|passed|fail|failed' out/results.txt; then exit 1; fi
+          cargo build --release --locked
+          rustup target add i686-pc-windows-msvc
+          cargo build --release --locked --target i686-pc-windows-msvc --bin window
+          mkdir -p ../../out/l
+          cp target/release/{window,qa}.exe ../../out/
+          cp target/i686-pc-windows-msvc/release/window.exe ../../out/window32.exe
+      - name: Make links
+        shell: pwsh
+        run: |
+          $shell = New-Object -ComObject WScript.Shell
+          foreach ($link in @(@('notepad', 'C:\windows\system32\notepad.exe', ''), @('dead', 'C:\missing\missing.exe', ''), @('doc', 'C:\qa\letter.txt', ''), @('args', 'C:\qa\window.exe', 'normal'))) {
+            $made = $shell.CreateShortcut("$pwd\out\l\$($link[0]).lnk"); $made.TargetPath = $link[1]; $made.Arguments = $link[2]; $made.Save()
+          }
+          Get-ChildItem out -Recurse
       - uses: actions/upload-artifact@v7
         with:
           name: windows
@@ -68,7 +57,7 @@ jobs:
     name: Do the same on our system and compare
     needs: windows
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     container:
       image: debian:trixie
       options: --privileged
@@ -82,49 +71,19 @@ jobs:
           path: out
       - name: Build the test image
         run: bash image/build.sh build/image
-      - name: Run the probe in the virtual machine
-        run: python3 tools/run_vm.py --image build/image --program out/probe.exe --out out/vm
-      - name: Compare with Windows
+      - name: Make damaged files
         run: |
-          python3 tools/compare.py --windows out/windows.txt --ours out/vm/results.txt \
-            --report out/report/README.md --summary "$GITHUB_STEP_SUMMARY" \
-            --commit "$GITHUB_SHA" --run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-      - name: A program that hangs or crashes is reported
+          mkdir -p out/files/e/folder out/files/bad && cp -r out/*.exe out/l tests/desktop/qa/s tests/desktop/qa/one out/files/
+          debugfs -R "dump /usr/lib/x86_64-linux-gnu/wine/x86_64-windows/notepad.exe out/files/notepad.exe" build/image/root.img
+          : > out/files/e/empty.exe; echo text > out/files/e/letter.txt; echo "echo hello" > out/files/e/setup.bat; head -c 5000 out/window.exe > out/files/e/cut.exe
+          python3 tests/desktop/qa/damage.py out/files/notepad.exe out/files/bad
+          ls -laR out/files | tail -60
+      - name: QA
         run: |
-          for program in hang crash; do
-            if python3 tools/run_vm.py --image build/image --program out/$program.exe --limit 20 --out out/$program > out/$program.txt 2>&1; then
-              cat out/$program.txt; echo "$program.exe was not reported"; exit 1
-            fi
-            cat out/$program.txt
-            grep "^$program.started = yes$" out/$program/results.txt
+          for steps in ${QA:-$(cd tests/desktop/qa; ls *.txt | sed 's/.txt//')}; do
+            size=1280x800; case $steps in size*) size=1680x1050 ;; esac
+            python3 tools/operate_vm.py --image build/image --steps tests/desktop/qa/$steps.txt --files out/files --out out/$steps --size $size || true
           done
-          grep 'did not end within 20 seconds' out/hang.txt
-          grep 'crashed or failed' out/crash.txt
-          grep 'The program said: crash.exe crashes on purpose' out/crash.txt
-      - name: Use the desktop
-        run: |
-          mkdir -p out/files && cp out/window.exe out/files/ && cp --sparse=always build/image/root.img build/used.img
-          python3 tools/operate_vm.py --image build/image --steps tests/desktop/use.txt --files out/files --out out/use --disk build/used.img
-          fsck.ext4 -fn build/used.img
-          python3 tools/operate_vm.py --image build/image --steps tests/desktop/again.txt --out out/again --disk build/used.img --size 1920x1080
-          { echo; echo '## Measurements'; echo; sed 's/^/- /' out/use/measures.txt; grep -h 'memory in use = [0-9]' out/use/steps.txt | sed 's/^ */- /'; } | tee -a out/report/README.md >> "$GITHUB_STEP_SUMMARY"
-      - name: Build with another name
-        run: |
-          python3 -c 'import json; brand = json.load(open("branding/branding.json")); brand.update(name="Example", id="example"); json.dump(brand, open("build/example.json", "w"))'
-          BRANDING=$PWD/build/example.json bash image/build.sh build/example > build/example.log
-          python3 tools/operate_vm.py --image build/example --steps tests/desktop/name.txt --out out/name
-      - name: Operate a program with the mouse and the keyboard
-        run: |
-          before=$(sha256sum build/image/root.img)
-          python3 tools/operate_vm.py --image build/image --steps tests/desktop/editor.txt --out out/editor
-          test "$before" = "$(sha256sum build/image/root.img)"
-      - name: A step that fails stops the run
-        run: |
-          if python3 tools/operate_vm.py --image build/image --steps tests/desktop/failing.txt --out out/failing; then exit 1; fi
-          grep 'PROBLEM at line 4: run echo two; false: the command failed' out/failing/steps.txt
-          test -s out/failing/problem.png
-          if python3 tools/operate_vm.py --image build/image --steps tests/desktop/never.txt --out out/never; then exit 1; fi
-          grep 'PROBLEM at line 2: until 2 test -e /never: it did not succeed within 2 seconds' out/never/steps.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -1,0 +1,129 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name "^desktop$"
+wait 2
+run cd /home/user/Desktop; for n in normal hang; do cp /run/job/files/window.exe $n.exe; done; for n in big bigabove full minhang nocaption offhang starter; do cp /run/job/files/qa.exe $n.exe; done; chown user *; ls; true
+wait 2
+double-click 150 156
+wait 5
+picture W-starter
+run bash /run/job/files/s; true
+run pkill -9 -f "Desktop.*[.]exe"; sleep 1; true
+double-click 50 52
+wait 5
+picture W-big
+run bash /run/job/files/s; true
+run pkill -9 -f "Desktop.*[.]exe"; sleep 1; true
+double-click 50 156
+wait 5
+picture W-bigabove
+run bash /run/job/files/s; true
+run pkill -9 -f "Desktop.*[.]exe"; sleep 1; true
+double-click 50 260
+wait 5
+picture W-full
+run bash /run/job/files/s; true
+run pkill -9 -f "Desktop.*[.]exe"; sleep 1; true
+double-click 50 572
+wait 5
+picture W-nocaption
+run bash /run/job/files/s; true
+run pkill -9 -f "Desktop.*[.]exe"; sleep 1; true
+double-click 150 52
+wait 5
+picture W-offhang
+run bash /run/job/files/s; true
+run pkill -9 -f "Desktop.*[.]exe"; sleep 1; true
+double-click 50 572
+wait 5
+run pgrep -f "nocaption[.]exe"; for k in 1; do DISPLAY=:0 xdotool search --name "QA: nocaption"; done; ls /home/user/Desktop | wc -l; true
+keys alt+tab
+wait 1
+picture W-nocaption-alt-tab
+run bash /run/job/files/s; true
+run pkill -9 -f "Desktop.*[.]exe"; sleep 1; true
+double-click 50 676
+wait 1
+run DISPLAY=:0 xdotool search --onlyvisible --name "^Test: normal$" windowmove --sync 400 300; true
+double-click 50 468
+wait 11
+picture W-minhang
+run bash /run/job/files/s; true
+click 90 784
+wait 3
+picture W-minhang-clicked
+run bash /run/job/files/s; true
+double-click 150 156
+wait 3
+picture W-minhang-desktop-reacts
+run bash /run/job/files/s; true
+drag 600 317 800 417
+wait 1
+picture W-third-program-moves
+run bash /run/job/files/s; true
+run pkill -9 -f "Desktop.*[.]exe"; sleep 1; true
+double-click 50 364
+wait 11
+run DISPLAY=:0 xdotool search --onlyvisible --name "^Test: hang" windowminimize; true
+wait 3
+picture W-hang-minimised
+run bash /run/job/files/s; true
+click 90 784
+wait 3
+picture W-hang-restored
+run bash /run/job/files/s; true
+run pkill -9 -f "Desktop.*[.]exe"; sleep 1; true
+run cd /home/user/Desktop; rm -f *; for n in 1 2 3 4 5 6 7 8 9; do cp /run/job/files/window.exe "$n number.exe"; done; chown user *; true
+wait 2
+double-click 50 52
+wait 1
+run export DISPLAY=:0; xdotool search --onlyvisible --name "^Test: 1" windowmove --sync 400 200 windowminimize; true
+double-click 50 156
+wait 1
+run export DISPLAY=:0; xdotool search --onlyvisible --name "^Test: 2" windowmove --sync 400 200 windowminimize; true
+double-click 50 260
+wait 1
+run export DISPLAY=:0; xdotool search --onlyvisible --name "^Test: 3" windowmove --sync 400 200 windowminimize; true
+double-click 50 364
+wait 1
+run export DISPLAY=:0; xdotool search --onlyvisible --name "^Test: 4" windowmove --sync 400 200 windowminimize; true
+double-click 50 468
+wait 1
+run export DISPLAY=:0; xdotool search --onlyvisible --name "^Test: 5" windowmove --sync 400 200 windowminimize; true
+double-click 50 572
+wait 1
+run export DISPLAY=:0; xdotool search --onlyvisible --name "^Test: 6" windowmove --sync 400 200 windowminimize; true
+double-click 50 676
+wait 1
+run export DISPLAY=:0; xdotool search --onlyvisible --name "^Test: 7" windowmove --sync 400 200 windowminimize; true
+double-click 150 52
+wait 1
+run export DISPLAY=:0; xdotool search --onlyvisible --name "^Test: 8" windowmove --sync 400 200 windowminimize; true
+double-click 150 156
+wait 1
+run export DISPLAY=:0; xdotool search --onlyvisible --name "^Test: 9" windowmove --sync 400 200 windowminimize; true
+wait 2
+picture W-nine-minimised
+run bash /run/job/files/s; true
+run pkill -9 -f "desktop[.]exe"; true
+wait 4
+picture W-nine-after-crash
+run bash /run/job/files/s; true
+click 60 784
+wait 1
+click 1200 784
+wait 2
+picture W-two-restored
+run bash /run/job/files/s; true
+run export DISPLAY=:0; xdotool search --onlyvisible --name "^Test: [0-9]" getwindowname; w=$(xdotool getactivewindow); xdotool windowmove --sync $w 400 300; xdotool getwindowgeometry $w; true
+wait 1
+drag 600 317 600 799
+wait 0
+picture W-dragged-now
+wait 2
+picture W-dragged-down
+run bash /run/job/files/s; true
+run export DISPLAY=:0; w=$(xdotool getactivewindow); xdotool windowmove --sync $w 400 300; true
+wait 1
+double-click 600 317
+wait 2
+picture W-maximised
+run bash /run/job/files/s; true

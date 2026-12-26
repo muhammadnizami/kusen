@@ -1,0 +1,52 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name "^desktop$"
+wait 2
+run bash /run/job/files/one "/run/job/files/window.exe" "normal.exe"; true
+wait 2
+double-click 50 52
+wait 2
+run export DISPLAY=:0; xdotool search --onlyvisible --name "^Test: normal$" windowmove --sync 500 300; true
+double-click 50 52
+wait 2
+run DISPLAY=:0 xdotool getactivewindow windowminimize; true
+wait 2
+picture X-before
+run bash /run/job/files/s; true
+run pkill -9 openbox; true
+wait 3
+picture X-openbox
+run bash /run/job/files/s; true
+click 90 784
+wait 2
+picture X-openbox-restored
+run bash /run/job/files/s; true
+run for i in $(seq 10); do pkill -9 -f "desktop[.]exe"; sleep 0.7; done; true
+wait 4
+picture X-desktop-ten-times
+run bash /run/job/files/s; true
+run pkill -9 -f "explorer[.]exe"; true
+wait 4
+picture X-explorer
+run bash /run/job/files/s; true
+double-click 50 52
+wait 3
+picture X-explorer-start
+run bash /run/job/files/s; true
+run pkill -9 Xorg; true
+wait 12
+picture X-xorg
+run bash /run/job/files/s; true
+double-click 50 52
+wait 3
+picture X-xorg-start
+run bash /run/job/files/s; true
+run journalctl --no-pager -u desktop -u screen -u window-manager | tail -30; true
+run pkill -9 -f "[w]ineserver"; true
+wait 12
+picture X-wineserver
+run bash /run/job/files/s; true
+double-click 50 52
+wait 4
+picture X-wineserver-start
+run bash /run/job/files/s; true
+power-button
+off 60

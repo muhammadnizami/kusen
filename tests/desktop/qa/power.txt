@@ -1,0 +1,11 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name "^desktop$"
+wait 2
+run bash /run/job/files/one "/run/job/files/window.exe" "hang.exe"; true
+wait 2
+double-click 50 52
+wait 10
+picture P-hang
+mark
+power-button
+off 90
+measure switching off with a hanging program

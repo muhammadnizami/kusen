@@ -1,0 +1,134 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name "^desktop$"
+wait 2
+run mkdir -p /home/user/.wine/drive_c/qa; cp /run/job/files/window.exe /home/user/.wine/drive_c/qa/; chown -R user /home/user/.wine/drive_c/qa; true
+run bash /run/job/files/one "/run/job/files/e/empty.exe" "empty.exe"; true
+wait 2
+double-click 50 52
+wait 3
+picture S-empty
+run bash /run/job/files/s; true
+keys ret
+wait 1
+run bash /run/job/files/one "/run/job/files/window32.exe" "normal32.exe"; true
+wait 2
+double-click 50 52
+wait 3
+picture S-bits32
+run bash /run/job/files/s; true
+keys ret
+wait 1
+run bash /run/job/files/one "/run/job/files/e/folder" "My folder"; true
+wait 2
+double-click 50 52
+wait 3
+picture S-folder
+run bash /run/job/files/s; true
+keys ret
+wait 1
+run bash /run/job/files/one "/run/job/files/e/letter.txt" "letter.txt"; true
+wait 2
+double-click 50 52
+wait 3
+picture S-text
+run bash /run/job/files/s; true
+keys ret
+wait 1
+run bash /run/job/files/one "/run/job/files/l/notepad.lnk" "notepad.lnk"; true
+wait 2
+double-click 50 52
+wait 3
+picture S-link
+run bash /run/job/files/s; true
+keys ret
+wait 1
+run bash /run/job/files/one "/run/job/files/l/dead.lnk" "dead.lnk"; true
+wait 2
+double-click 50 52
+wait 3
+picture S-deadlink
+run bash /run/job/files/s; true
+keys ret
+wait 1
+run bash /run/job/files/one "/run/job/files/l/doc.lnk" "doc.lnk"; true
+wait 2
+double-click 50 52
+wait 3
+picture S-doclink
+run bash /run/job/files/s; true
+keys ret
+wait 1
+run bash /run/job/files/one "/run/job/files/l/args.lnk" "args.lnk"; true
+wait 2
+double-click 50 52
+wait 3
+picture S-linkargs
+run bash /run/job/files/s; true
+keys ret
+wait 1
+run bash /run/job/files/one "/run/job/files/e/cut.exe" "cut.exe"; true
+wait 2
+double-click 50 52
+wait 3
+picture S-cut
+run bash /run/job/files/s; true
+keys ret
+wait 1
+run bash /run/job/files/one "/run/job/files/window.exe" "Tom & Jerry's 100% (new) file.exe"; true
+wait 2
+double-click 50 52
+wait 3
+picture S-amp
+run bash /run/job/files/s; true
+keys ret
+wait 1
+run bash /run/job/files/one "/run/job/files/window.exe" "日本語 プログラム é.exe"; true
+wait 2
+double-click 50 52
+wait 3
+picture S-japanese
+run bash /run/job/files/s; true
+keys ret
+wait 1
+run bash /run/job/files/one "/run/job/files/e/setup.bat" "setup.bat"; true
+wait 2
+double-click 50 52
+wait 3
+picture S-batch
+run bash /run/job/files/s; true
+keys ret
+wait 1
+run bash /run/job/files/one "/run/job/files/window.exe" "UPPER.EXE"; true
+wait 2
+double-click 50 52
+wait 3
+picture S-upper
+run bash /run/job/files/s; true
+keys ret
+wait 1
+run bash /run/job/files/one "/run/job/files/notepad.exe" "notepad.exe"; true
+wait 2
+double-click 50 52
+wait 3
+picture S-notepad
+run bash /run/job/files/s; true
+keys ret
+wait 1
+run bash /run/job/files/one "/run/job/files/e/empty.exe" "huge.exe"; true
+wait 2
+run cd /home/user/Desktop; printf MZ > huge.exe; truncate -s 3G huge.exe; ls -la; true
+wait 2
+double-click 50 52
+wait 8
+picture S-huge
+run bash /run/job/files/s; true
+run free -m; journalctl --no-pager -k | grep -i "out of memory" || true; true
+keys ret
+wait 1
+run bash /run/job/files/one "/run/job/files/e/letter.txt" "a.b.c.d.txt"; true
+wait 2
+double-click 50 52
+wait 3
+picture S-dllname
+run bash /run/job/files/s; true
+keys ret
+wait 1
