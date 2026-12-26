@@ -36,4 +36,5 @@ libxxf86vm-dev
 make
 patch
 pkgconf
+unixodbc-dev
 xz-utils

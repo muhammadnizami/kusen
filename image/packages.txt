@@ -25,6 +25,7 @@ libgl1
 libgnutls30t64
 libgstreamer-plugins-base1.0-0
 libgstreamer1.0-0
+libodbc2
 libpulse0
 libsdl2-2.0-0
 libudev1

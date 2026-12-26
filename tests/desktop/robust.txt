@@ -117,7 +117,7 @@ picture robust-after-screen-crash
 run pgrep -f 'desktop[.]exe' > /run/desktop; pgrep -f 'normal[.]exe' > /run/program && pkill -9 -x wineserver
 mark
 until 30 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$' && ! pgrep -f 'desktop[.]exe' | grep -qxFf /run/desktop
-measure the desktop is back after Wine crashed
+measure the desktop is back after the shared part of wine crashed
 run ! ps -p $(paste -sd, /run/program)
 wait 3
 double-click 50 52
