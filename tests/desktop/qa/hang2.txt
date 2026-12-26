@@ -1,0 +1,38 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name "^desktop$"
+wait 2
+run cd /home/user/Desktop; rm -rf ./*; cp /run/job/files/window.exe hang.exe; cp /run/job/files/qa.exe minhang.exe; cp /run/job/files/window.exe normal.exe; chown user *; ls; true
+wait 2
+double-click 50 156
+wait 11
+picture J-minhang
+run bash /run/job/files/s; true
+click 90 784
+wait 3
+picture J-minhang-back
+run bash /run/job/files/s; true
+run pkill -9 -f "Desktop.*[.]exe"; pkill -9 -f "ystem32.note[p]ad"; true
+wait 1
+wait 2
+run DISPLAY=:0 xdotool search --onlyvisible --name "^desktop$"; true
+double-click 50 52
+wait 10
+click 420 15
+wait 2
+picture J-hang-minimised
+run bash /run/job/files/s; true
+click 90 784
+wait 3
+picture J-hang-back
+run bash /run/job/files/s; true
+click 466 15
+wait 13
+picture J-asking
+run bash /run/job/files/s; true
+keys tab
+keys ret
+wait 3
+picture J-after-keys
+run bash /run/job/files/s; true
+double-click 50 260
+wait 2
+run bash /run/job/files/s; true

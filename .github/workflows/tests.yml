@@ -40,12 +40,36 @@ jobs:
           mkdir -p ../../out/l
           cp target/release/{window,qa}.exe ../../out/
           cp target/i686-pc-windows-msvc/release/window.exe ../../out/window32.exe
+      - name: Make and try unusual programs
+        run: |
+          python tests/desktop/qa/programs.py out/window.exe - try
+          mkdir -p /c/qa && cp try/good/*.exe out/window.exe out/qa.exe /c/qa/ && head -c 5000 out/window.exe > /c/qa/cut.exe
       - name: Make links
         shell: pwsh
         run: |
           $shell = New-Object -ComObject WScript.Shell
-          foreach ($link in @(@('notepad', 'C:\windows\system32\notepad.exe', ''), @('dead', 'C:\missing\missing.exe', ''), @('doc', 'C:\qa\letter.txt', ''), @('args', 'C:\qa\window.exe', 'normal'))) {
-            $made = $shell.CreateShortcut("$pwd\out\l\$($link[0]).lnk"); $made.TargetPath = $link[1]; $made.Arguments = $link[2]; $made.Save()
+          function Make($name, $target, $options = '', $icon = '') {
+            $made = $shell.CreateShortcut("$pwd\out\l\$name.lnk"); $made.TargetPath = $target; $made.Arguments = $options
+            if ($icon) { $made.IconLocation = $icon }
+            $made.Save()
+          }
+          Make notepad 'C:\windows\system32\notepad.exe'
+          Copy-Item out\l\notepad.lnk C:\qa\
+          Make dead 'C:\missing\missing.exe'
+          Make args 'C:\qa\window.exe' 'normal'
+          Make cutlink 'C:\qa\cut.exe'
+          Make envlink '%windir%\system32\notepad.exe'
+          Make folderlink 'C:\windows'
+          Make iconlink 'C:\qa\window.exe' '' 'C:\qa\png256.exe,0'
+          Make linklink 'C:\qa\notepad.lnk'
+          Make longlink 'C:\qa\qa.exe' ('report ' + ('x' * 3000))
+          Copy-Item C:\qa\window.exe C:\qa\signed.exe
+          $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Test' -CertStoreLocation Cert:\CurrentUser\My
+          Set-AuthenticodeSignature C:\qa\signed.exe $certificate | Format-List Status
+          Copy-Item C:\qa\signed.exe out\
+          foreach ($name in 'bss', 'only16', 'png256', 'short1', 'short200', 'signed', 'tail', 'cut') {
+            try { $p = Start-Process "C:\qa\$name.exe" -PassThru -ErrorAction Stop; Start-Sleep 1; $r = "started, ended: $($p.HasExited)"; Stop-Process $p -Force -ErrorAction SilentlyContinue } catch { $r = $_.Exception.Message }
+            "$name on Windows: $r" | Tee-Object -Append out\on-windows.txt
           }
           Get-ChildItem out -Recurse
       - uses: actions/upload-artifact@v7
@@ -73,10 +97,11 @@ jobs:
         run: bash image/build.sh build/image
       - name: Make damaged files
         run: |
-          mkdir -p out/files/e/folder out/files/bad && cp -r out/*.exe out/l tests/desktop/qa/s tests/desktop/qa/one tests/desktop/qa/check-damaged out/files/
+          mkdir -p out/files/e/folder out/files/bad && cp -r out/*.exe out/l tests/desktop/qa/s tests/desktop/qa/one tests/desktop/qa/check-damaged tests/desktop/qa/check-batch out/files/
           debugfs -R "dump /usr/lib/x86_64-linux-gnu/wine/x86_64-windows/notepad.exe out/files/notepad.exe" build/image/root.img
           : > out/files/e/empty.exe; echo text > out/files/e/letter.txt; echo "echo hello" > out/files/e/setup.bat; head -c 5000 out/window.exe > out/files/e/cut.exe
           python3 tests/desktop/qa/damage.py out/files/notepad.exe out/files/bad
+          python3 tests/desktop/qa/programs.py out/window.exe out/l/notepad.lnk out/files
           ls -laR out/files | tail -60
       - name: QA
         run: |

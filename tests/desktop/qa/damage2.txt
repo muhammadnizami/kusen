@@ -1,0 +1,33 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name "^desktop$"
+wait 2
+run bash /run/job/files/check-batch links 1 20; true
+run bash /run/job/files/check-batch links 21 40; true
+run bash /run/job/files/check-batch links 41 60; true
+run bash /run/job/files/check-batch links 61 80; true
+run bash /run/job/files/check-batch links 81 100; true
+run bash /run/job/files/check-batch bad 1 16; true
+run bash /run/job/files/check-batch bad 17 32; true
+run bash /run/job/files/check-batch bad 33 48; true
+run bash /run/job/files/check-batch bad 49 64; true
+run bash /run/job/files/check-batch bad2 8 27; true
+run ls /run/job/files/bad2 | sed -n 1p; bash /run/job/files/check-batch bad2 1 1; free -m | grep Mem; true
+run ls /run/job/files/bad2 | sed -n 2p; bash /run/job/files/check-batch bad2 2 2; free -m | grep Mem; true
+run ls /run/job/files/bad2 | sed -n 3p; bash /run/job/files/check-batch bad2 3 3; free -m | grep Mem; true
+run ls /run/job/files/bad2 | sed -n 4p; bash /run/job/files/check-batch bad2 4 4; free -m | grep Mem; true
+run ls /run/job/files/bad2 | sed -n 5p; bash /run/job/files/check-batch bad2 5 5; free -m | grep Mem; true
+run ls /run/job/files/bad2 | sed -n 6p; bash /run/job/files/check-batch bad2 6 6; free -m | grep Mem; true
+run ls /run/job/files/bad2 | sed -n 7p; bash /run/job/files/check-batch bad2 7 7; free -m | grep Mem; true
+run cd /home/user/Desktop; rm -rf ./*; cp /run/job/files/bad2/bomb20000.exe bomb.exe; cp /run/job/files/window.exe normal.exe; chown user *; ls; true
+wait 2
+wait 3
+run ps -eo rss,time,args | grep "deskto[p].exe"; free -m; true
+double-click 50 156
+wait 3
+picture D-bomb
+run bash /run/job/files/s; true
+run pkill -9 -f "Desktop.*[.]exe"; pkill -9 -f "ystem32.note[p]ad"; true
+wait 1
+run cd /home/user/Desktop; rm -f *; for i in 1 2 3 4 5; do cp /run/job/files/big60.exe big$i.exe; truncate -s $(($(stat -c %s big1.exe) + (60 << 20))) big$i.exe; done; cp /run/job/files/window.exe normal.exe; chown user *; ls -la; true
+wait 5
+run p=$(pgrep -f "desktop[.]exe"|tail -1); cut -d" " -f14,15 /proc/$p/stat; for i in $(seq 20); do echo x >> normal.exe; echo x >> /home/user/Desktop/normal.exe; sleep 0.6; done; cut -d" " -f14,15 /proc/$p/stat; grep VmHWM /proc/$p/status; true
+picture D-big-resources

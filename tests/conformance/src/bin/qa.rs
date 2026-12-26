@@ -13,6 +13,8 @@ extern "system" {
     fn DispatchMessageW(m: *const Message) -> isize;
     fn ShowWindow(w: H, how: i32) -> i32;
     fn IsWindow(w: H) -> i32;
+    fn ClipCursor(r: *const [i32; 4]) -> i32;
+    fn DestroyWindow(w: H) -> i32;
 }
 fn wide(t: &str) -> Vec<u16> { t.encode_utf16().chain([0]).collect() }
 fn answer(window: H, seconds: u64) {
@@ -33,20 +35,38 @@ fn main() {
         std::process::Command::new(&own).arg("child").spawn().unwrap();
         return;
     }
+    if mode == "report" {
+        let all: Vec<String> = std::env::args().collect();
+        let text = format!("{} options, last one {} long, folder {}\n", all.len() - 1, all.last().unwrap().len(), std::env::current_dir().unwrap().display());
+        std::fs::write(r"C:\qa\report.txt", text).unwrap();
+        return;
+    }
+    if mode == "slow" { std::thread::sleep(Duration::from_secs(6)) }
+    if mode == "splash" {
+        let splash = unsafe { CreateWindowExW(0x0800_0088, wide("STATIC").as_ptr(), wide("QA: loading").as_ptr(), 0x9000_0000, 500, 300, 300, 150, null_mut(), null_mut(), null_mut(), null()) };
+        answer(splash, 3);
+        unsafe { DestroyWindow(splash) };
+        std::thread::sleep(Duration::from_secs(3));
+    }
+    let class = if mode == "slow" || mode == "splash" { "EDIT" } else { "STATIC" };
     let caption = 0x10CF_0000u32;
     let (style, x, y, w, h) = match mode.as_str() {
         "nocaption" => (0x900A_0000, 400, 200, 400, 300),
-        "full" | "fullcrash" => (0x9000_0000, 0, 0, 1280, 800),
+        "full" | "fullcrash" | "clip" | "clipcrash" => (0x9000_0000, 0, 0, 1280, 800),
         "big" => (caption, 100, 100, 3000, 2000),
         "bigabove" => (caption, -200, -200, 3000, 2000),
         "offhang" => (caption, 20000, 100, 400, 300),
         _ => (caption, 400, 200, 400, 300),
     };
-    let window = unsafe { CreateWindowExW(0, wide("STATIC").as_ptr(), wide(&format!("QA: {mode}")).as_ptr(), style, x, y, w, h, null_mut(), null_mut(), null_mut(), null()) };
+    let window = unsafe { CreateWindowExW(0, wide(class).as_ptr(), wide(&format!("QA: {mode}")).as_ptr(), style, x, y, w, h, null_mut(), null_mut(), null_mut(), null()) };
     match mode.as_str() {
         "nocaption" => { answer(window, 2); unsafe { ShowWindow(window, 6) }; }
         "offhang" => std::thread::sleep(Duration::from_secs(600)),
         "minhang" => { answer(window, 2); unsafe { ShowWindow(window, 6) }; answer(window, 1); std::thread::sleep(Duration::from_secs(600)); }
+        "clip" | "clipcrash" => {
+            unsafe { ClipCursor(&[500, 300, 700, 400]) };
+            if mode == "clipcrash" { answer(window, 3); unsafe { null_mut::<u32>().write_volatile(1) } }
+        }
         "fullcrash" => { answer(window, 3); unsafe { null_mut::<u32>().write_volatile(1) }; }
         _ => {}
     }

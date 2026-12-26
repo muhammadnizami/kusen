@@ -1,0 +1,123 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name "^desktop$"
+wait 2
+run cd /home/user/Desktop; rm -rf ./*; cp /run/job/files/good/bss.exe bss.exe; cp /run/job/files/good/only16.exe only16.exe; cp /run/job/files/good/png256.exe png256.exe; cp /run/job/files/good/short1.exe short1.exe; cp /run/job/files/good/short200.exe short200.exe; cp /run/job/files/signed.exe signed.exe; cp /run/job/files/good/tail.exe tail.exe; chown user *; ls; true
+wait 2
+picture E-icons
+double-click 50 52
+wait 2
+picture E-bss
+run bash /run/job/files/s; true
+keys alt+f4
+wait 1
+run pkill -9 -f "Desktop.*[.]exe"; pkill -9 -f "ystem32.note[p]ad"; true
+wait 1
+double-click 50 156
+wait 2
+picture E-only16
+run bash /run/job/files/s; true
+keys alt+f4
+wait 1
+run pkill -9 -f "Desktop.*[.]exe"; pkill -9 -f "ystem32.note[p]ad"; true
+wait 1
+double-click 50 260
+wait 2
+picture E-png256
+run bash /run/job/files/s; true
+keys alt+f4
+wait 1
+run pkill -9 -f "Desktop.*[.]exe"; pkill -9 -f "ystem32.note[p]ad"; true
+wait 1
+double-click 50 364
+wait 2
+picture E-short1
+run bash /run/job/files/s; true
+keys alt+f4
+wait 1
+run pkill -9 -f "Desktop.*[.]exe"; pkill -9 -f "ystem32.note[p]ad"; true
+wait 1
+double-click 50 468
+wait 2
+picture E-short200
+run bash /run/job/files/s; true
+keys alt+f4
+wait 1
+run pkill -9 -f "Desktop.*[.]exe"; pkill -9 -f "ystem32.note[p]ad"; true
+wait 1
+double-click 50 572
+wait 2
+picture E-signed
+run bash /run/job/files/s; true
+keys alt+f4
+wait 1
+run pkill -9 -f "Desktop.*[.]exe"; pkill -9 -f "ystem32.note[p]ad"; true
+wait 1
+double-click 50 676
+wait 2
+picture E-tail
+run bash /run/job/files/s; true
+keys alt+f4
+wait 1
+run pkill -9 -f "Desktop.*[.]exe"; pkill -9 -f "ystem32.note[p]ad"; true
+wait 1
+run cd /home/user/Desktop; rm -rf ./*; cp /usr/lib/x86_64-linux-gnu/wine/x86_64-windows/clock.exe clock.exe; cp /usr/lib/x86_64-linux-gnu/wine/x86_64-windows/control.exe control.exe; cp /usr/lib/x86_64-linux-gnu/wine/x86_64-windows/regedit.exe regedit.exe; cp /usr/lib/x86_64-linux-gnu/wine/x86_64-windows/taskmgr.exe taskmgr.exe; cp /usr/lib/x86_64-linux-gnu/wine/x86_64-windows/winemine.exe winemine.exe; cp /usr/lib/x86_64-linux-gnu/wine/x86_64-windows/winver.exe winver.exe; cp /usr/lib/x86_64-linux-gnu/wine/x86_64-windows/wordpad.exe wordpad.exe; chown user *; ls; true
+wait 2
+picture E-wine-icons
+double-click 50 52
+wait 2.5
+picture E-clock
+run bash /run/job/files/s; true
+keys alt+f4
+wait 1
+run pkill -9 -f "Desktop.*[.]exe"; pkill -9 -f "ystem32.note[p]ad"; true
+wait 1
+double-click 50 156
+wait 2.5
+picture E-control
+run bash /run/job/files/s; true
+keys alt+f4
+wait 1
+run pkill -9 -f "Desktop.*[.]exe"; pkill -9 -f "ystem32.note[p]ad"; true
+wait 1
+double-click 50 260
+wait 2.5
+picture E-regedit
+run bash /run/job/files/s; true
+keys alt+f4
+wait 1
+run pkill -9 -f "Desktop.*[.]exe"; pkill -9 -f "ystem32.note[p]ad"; true
+wait 1
+double-click 50 364
+wait 2.5
+picture E-taskmgr
+run bash /run/job/files/s; true
+keys alt+f4
+wait 1
+run pkill -9 -f "Desktop.*[.]exe"; pkill -9 -f "ystem32.note[p]ad"; true
+wait 1
+double-click 50 468
+wait 2.5
+picture E-winemine
+run bash /run/job/files/s; true
+keys alt+f4
+wait 1
+run pkill -9 -f "Desktop.*[.]exe"; pkill -9 -f "ystem32.note[p]ad"; true
+wait 1
+double-click 50 572
+wait 2.5
+picture E-winver
+run bash /run/job/files/s; true
+keys alt+f4
+wait 1
+run pkill -9 -f "Desktop.*[.]exe"; pkill -9 -f "ystem32.note[p]ad"; true
+wait 1
+double-click 50 676
+wait 2.5
+picture E-wordpad
+run bash /run/job/files/s; true
+keys alt+f4
+wait 1
+run pkill -9 -f "Desktop.*[.]exe"; pkill -9 -f "ystem32.note[p]ad"; true
+wait 1
+run cd /home/user/Desktop; rm -f *; for f in $(ls /usr/lib/x86_64-linux-gnu/wine/x86_64-windows/*.exe | head -90); do cp $f .; done; chown user *; ls | wc -l; true
+wait 4
+picture E-ninety-of-wine

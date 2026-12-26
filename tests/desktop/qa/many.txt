@@ -1,0 +1,9 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name "^desktop$"
+wait 2
+run cd /home/user/Desktop; for i in $(seq -w 1 95); do cp /run/job/files/window.exe "Program $i.exe"; done; chown user *
+wait 4
+picture I2-95
+keys down
+keys ret
+wait 2
+run bash /run/job/files/s; true

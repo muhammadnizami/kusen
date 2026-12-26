@@ -1,0 +1,9 @@
+#!/bin/bash
+# check-batch FOLDER FROM TO: puts these files on the desktop together. If it crashes, one by one.
+cd /home/user/Desktop; rm -f ./*; pid() { pgrep -f 'desktop[.]exe' | paste -sd,; }
+list=$(ls /run/job/files/$1 | sed -n "$2,$3p"); before=$(pid)
+for f in $list; do cp "/run/job/files/$1/$f" .; done; sleep 3; after=$(pid); rm -f ./*
+echo "$(wc -w <<< "$list") files: $before -> $after"
+[ "$before" = "$after" ] && exit
+sleep 4
+for f in $list; do a=$(pid); cp "/run/job/files/$1/$f" .; sleep 1.2; b=$(pid); rm -f "$f"; [ "$a" = "$b" ] || { echo "CRASH: $f"; sleep 2; }; done | head -8

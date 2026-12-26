@@ -1,0 +1,74 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name "^desktop$"
+wait 2
+run mkdir -p /home/user/.wine/drive_c/qa; cp /run/job/files/window.exe /run/job/files/qa.exe /run/job/files/good/png256.exe /run/job/files/l/notepad.lnk /home/user/.wine/drive_c/qa/; cp /run/job/files/e/cut.exe /home/user/.wine/drive_c/qa/cut.exe; chown -R user /home/user/.wine/drive_c/qa
+run cd /home/user/Desktop; rm -rf ./*; cp /run/job/files/l/args.lnk args.lnk; cp /run/job/files/l/cutlink.lnk cutlink.lnk; cp /run/job/files/l/envlink.lnk envlink.lnk; cp /run/job/files/l/folderlink.lnk folderlink.lnk; cp /run/job/files/l/iconlink.lnk iconlink.lnk; cp /run/job/files/l/linklink.lnk linklink.lnk; cp /run/job/files/l/longlink.lnk longlink.lnk; chown user *; ls; true
+wait 2
+picture L-icons
+double-click 50 52
+wait 3
+picture L-args
+run bash /run/job/files/s; true
+keys alt+f4
+wait 1
+run pkill -9 -f "Desktop.*[.]exe"; pkill -9 -f "ystem32.note[p]ad"; true
+wait 1
+double-click 50 156
+wait 3
+picture L-cutlink
+run bash /run/job/files/s; true
+keys alt+f4
+wait 1
+run pkill -9 -f "Desktop.*[.]exe"; pkill -9 -f "ystem32.note[p]ad"; true
+wait 1
+double-click 50 260
+wait 3
+picture L-envlink
+run bash /run/job/files/s; true
+keys alt+f4
+wait 1
+run pkill -9 -f "Desktop.*[.]exe"; pkill -9 -f "ystem32.note[p]ad"; true
+wait 1
+double-click 50 364
+wait 3
+picture L-folderlink
+run bash /run/job/files/s; true
+keys alt+f4
+wait 1
+run pkill -9 -f "Desktop.*[.]exe"; pkill -9 -f "ystem32.note[p]ad"; true
+wait 1
+double-click 50 468
+wait 3
+picture L-iconlink
+run bash /run/job/files/s; true
+keys alt+f4
+wait 1
+run pkill -9 -f "Desktop.*[.]exe"; pkill -9 -f "ystem32.note[p]ad"; true
+wait 1
+double-click 50 572
+wait 3
+picture L-linklink
+run bash /run/job/files/s; true
+keys alt+f4
+wait 1
+run pkill -9 -f "Desktop.*[.]exe"; pkill -9 -f "ystem32.note[p]ad"; true
+wait 1
+double-click 50 676
+wait 3
+picture L-longlink
+run bash /run/job/files/s; true
+keys alt+f4
+wait 1
+run pkill -9 -f "Desktop.*[.]exe"; pkill -9 -f "ystem32.note[p]ad"; true
+wait 1
+run cat /home/user/.wine/drive_c/qa/report.txt; true
+run cd /home/user/Desktop; rm -rf ./*; cp /run/job/files/l/dead.lnk dead.lnk; cp /run/job/files/l/notepad.lnk notepad.lnk; chown user *; ls; true
+wait 2
+double-click 50 52
+wait 2
+picture L-dead
+keys ret
+wait 1
+double-click 50 156
+wait 3
+picture L-notepad
+run bash /run/job/files/s; true
