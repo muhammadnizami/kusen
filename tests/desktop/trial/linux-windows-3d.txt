@@ -1,10 +1,10 @@
 # Work item 6: one Linux window for each Windows window, with labwc as the window manager.
 until 30 test -e /dev/dri/card0
 run systemctl start seatd; mkdir -p /run/trial; chown user /run/trial; chmod 700 /run/trial
-run bash /run/job/files/start.sh manager labwc
+run bash /run/job/files/start.sh manager env -u DISPLAY labwc
 until 30 test -S /tmp/.X11-unix/X0
 run bash /run/job/files/start.sh draw wine /run/job/files/window.exe draw 100 100
-until 90 grep open /run/draw.txt
+until 90 grep open /tmp/draw.txt
 wait 6
 picture 4-drawing
-until 30 grep second /run/draw.txt
+until 30 grep second /tmp/draw.txt

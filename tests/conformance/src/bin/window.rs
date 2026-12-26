@@ -5,6 +5,7 @@
 #![allow(non_snake_case)]
 
 use std::ffi::c_void;
+use std::io::Write;
 use std::mem::{size_of, zeroed};
 use std::ptr::{null, null_mut};
 use std::time::{Duration, Instant};
@@ -96,6 +97,17 @@ fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
 }
 
+/// Writes to the file named in TEST_RECORD. The desktop does not pass on what a program prints.
+fn say(line: &str) {
+    match std::env::var_os("TEST_RECORD") {
+        Some(path) => {
+            let mut file = std::fs::OpenOptions::new().create(true).append(true).open(path).expect("cannot open the record");
+            writeln!(file, "{line}").expect("cannot write the record");
+        }
+        None => println!("{line}"),
+    }
+}
+
 /// Answers everything that waits. Returns false when the window has been closed.
 fn answer_messages() -> bool {
     unsafe {
@@ -129,7 +141,7 @@ fn draw(window: Handle) {
         assert!(SetPixelFormat(context, ChoosePixelFormat(context, &format), &format) != 0, "no pixel format");
         let drawing = wglCreateContext(context);
         assert!(wglMakeCurrent(context, drawing) != 0, "no 3D context");
-        println!("draws with {}", std::ffi::CStr::from_ptr(glGetString(0x1F01)).to_string_lossy());
+        say(&format!("draws with {}", std::ffi::CStr::from_ptr(glGetString(0x1F01)).to_string_lossy()));
         glClearColor(0.1, 0.1, 0.3, 1.0);
         let (start, mut pictures) = (Instant::now(), 0);
         while start.elapsed() < Duration::from_secs(10) && answer_messages() {
@@ -144,7 +156,7 @@ fn draw(window: Handle) {
             SwapBuffers(context);
             pictures += 1;
         }
-        println!("{:.0} pictures per second", pictures as f64 / start.elapsed().as_secs_f64());
+        say(&format!("{:.0} pictures per second", pictures as f64 / start.elapsed().as_secs_f64()));
     }
 }
 
@@ -152,7 +164,7 @@ fn main() {
     let options: Vec<String> = std::env::args().skip(1).collect();
     let mode = options.first().map_or("normal", String::as_str);
     let place = |n: usize| options.get(n).map_or(i32::MIN, |text| text.parse().expect("not a number"));
-    let name = wide("KusenTestWindow");
+    let name = wide("TestWindow");
     let window = unsafe {
         let class = WindowClass { procedure, name: name.as_ptr(), background: 6 as Handle, cursor: LoadCursorW(null_mut(), 32512 as *const u16), ..zeroed_class() };
         assert!(RegisterClassW(&class) != 0, "no window class");
@@ -160,24 +172,24 @@ fn main() {
         CreateWindowExW(0, name.as_ptr(), wide(&format!("Test: {mode}")).as_ptr(), 0x10CF_0000, place(1), place(2), 480, 320, null_mut(), null_mut(), null_mut(), null())
     };
     assert!(!window.is_null(), "no window");
-    println!("open");
+    say("open");
     match mode {
         "draw" => draw(window),
         "hang" => {
             answer_for(3);
-            println!("hangs now");
+            say("hangs now");
             loop {
                 std::thread::sleep(Duration::from_secs(60));
             }
         }
         "crash" => {
             answer_for(3);
-            println!("crashes now");
+            say("crashes now");
             unsafe { std::ptr::write_volatile(null_mut::<u8>(), 1) };
         }
         _ => while answer_for(60) {},
     }
-    println!("closed");
+    say("closed");
 }
 
 fn zeroed_class() -> WindowClass {
