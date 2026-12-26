@@ -2,7 +2,8 @@
 run systemd-run --unit=screen Xorg :0 -nolisten tcp -ac vt7
 until 30 test -S /tmp/.X11-unix/X0
 run systemd-run --unit=editor --uid=user --setenv=HOME=/home/user --setenv=DISPLAY=:0 --setenv=WINEDEBUG=-all "--setenv=WINEDLLOVERRIDES=mscoree,mshtml=" wine explorer /desktop=Test,1280x800 notepad 'C:\note.txt'
-until 90 pgrep -f '[n]otepad\.exe'
+until 90 pgrep -x notepad.exe
+wait 5
 still 60
 picture question
 keys ret
