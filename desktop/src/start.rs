@@ -50,6 +50,7 @@ fn try_to_start(path: &Path) -> Result<(), String> {
     let (options, folder) = link.as_ref().map_or(("", None), |link| (link.options.as_str(), Some(link.folder.as_path()).filter(|folder| folder.is_dir())));
     let process = start_program(program, options, folder.or(program.parent())).map_err(|code| match code {
         5 => "It is not allowed.".into(),
+        193 => "The file is damaged or not complete.".into(),
         740 => "It asks for administrator rights.".into(),
         _ => format!("Error {code}."),
     })?;
