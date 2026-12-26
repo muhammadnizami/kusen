@@ -104,7 +104,7 @@ jobs:
       - name: Try both ways of showing windows
         run: |
           cp out/window.exe tests/desktop/trial/
-          for steps in one-desktop linux-windows one-desktop-3d linux-windows-3d; do
+          for steps in wine-desktop labwc openbox wine-desktop-3d labwc-3d openbox-3d; do
             python3 tools/operate_vm.py --image build/image --steps tests/desktop/trial/$steps.txt --files tests/desktop/trial --out out/$steps || true
           done
       - name: Operate a program with the mouse and the keyboard

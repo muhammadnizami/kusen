@@ -1,0 +1,27 @@
+# Work item 6. Every Windows window is a Linux window, managed by labwc (Wayland).
+until 30 test -e /dev/dri/card0
+run systemctl start seatd; mkdir -p /run/trial; chown user /run/trial; chmod 700 /run/trial
+run bash /run/job/files/start.sh manager env -u DISPLAY labwc
+until 30 test -S /tmp/.X11-unix/X0
+run bash /run/job/files/start.sh windows wine cmd /c Z:\\run\\job\\files\\both.bat
+until 90 grep normal:.open /tmp/windows.txt
+until 30 grep hang:.hangs /tmp/windows.txt
+wait 2
+picture 1-windows
+# Move the well-behaved window, then the one that hangs. Then minimise the first.
+drag 250 116 450 460
+drag 750 116 850 500
+wait 2
+picture 2-moved
+click 710 460
+wait 2
+picture 3-minimised
+run free -m | sed -n 2p; ps -eo comm,rss --sort=-rss | head -8
+# End the process that manages the windows, and start it again.
+run pkill -x labwc
+wait 3
+picture 4-ended
+run bash /run/job/files/start.sh again env -u DISPLAY labwc
+wait 4
+picture 5-again
+run ps -eo args | grep '[w]indow.exe'; true

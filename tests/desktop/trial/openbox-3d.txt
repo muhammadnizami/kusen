@@ -1,0 +1,11 @@
+# Work item 6. Every Windows window is a Linux window, managed by openbox (X11).
+until 30 test -e /dev/dri/card0
+run systemd-run --quiet --unit=screen Xorg :0 -nolisten tcp -ac vt7
+until 30 test -S /tmp/.X11-unix/X0
+run bash /run/job/files/start.sh manager openbox
+wait 1
+run bash /run/job/files/start.sh windows wine /run/job/files/window.exe draw 100 100
+until 90 grep draw:.draws /tmp/windows.txt
+wait 5
+picture drawing
+until 30 grep second /tmp/windows.txt

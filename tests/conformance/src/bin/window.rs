@@ -3,6 +3,7 @@
 //!
 //! Usage: window.exe normal|hang|crash|draw [X Y]
 #![allow(non_snake_case)]
+#![windows_subsystem = "windows"] // no console window in front of it
 
 use std::ffi::c_void;
 use std::io::Write;
@@ -99,6 +100,8 @@ fn wide(text: &str) -> Vec<u16> {
 
 /// Writes to the file named in TEST_RECORD. The desktop does not pass on what a program prints.
 fn say(line: &str) {
+    let mode = std::env::args().nth(1).unwrap_or_default();
+    let line = format!("{mode}: {line}");
     match std::env::var_os("TEST_RECORD") {
         Some(path) => {
             let mut file = std::fs::OpenOptions::new().create(true).append(true).open(path).expect("cannot open the record");

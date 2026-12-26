@@ -17,5 +17,6 @@ xvfb
 labwc
 libgl1
 libgl1-mesa-dri
+openbox
 seatd
 xwayland
