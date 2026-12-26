@@ -53,8 +53,6 @@ struct State {
     product: [String; 2],
     /// For how many looks no window had the keyboard.
     without_keyboard: u32,
-    /// Hanging windows that were already brought back.
-    rescued: Vec<Handle>,
     folder: PathBuf,
     items: Vec<Item>,
     selected: Option<usize>,
@@ -65,7 +63,7 @@ struct State {
 
 thread_local! {
     static STATE: RefCell<State> = RefCell::new(State {
-        product: [String::new(), String::new()], without_keyboard: 0, rescued: Vec::new(),
+        product: [String::new(), String::new()], without_keyboard: 0,
         folder: PathBuf::new(), items: Vec::new(), selected: None, minimised: Vec::new(),
         strip: null_mut(), font: null_mut(),
     });
@@ -197,21 +195,16 @@ fn look_at_windows() {
             let has_title_bar = GetWindowLongW(window, GWL_STYLE) as u32 & WS_CAPTION == WS_CAPTION;
             if IsIconic(window) != 0 || hangs && has_title_bar {
                 // Nobody can tell whether a window that hangs is minimised, so it is always listed.
-                minimised.push(Minimised { window, title: title(window) + if hangs { " (not responding)" } else { "" } });
+                minimised.push(Minimised { window, title: if hangs { "Not responding: " } else { "" }.to_string() + &title(window) });
             }
             let mut at = Rect::default();
             // While a button is down, somebody may be moving the window.
-            if !has_title_bar || IsIconic(window) != 0 || IsZoomed(window) != 0 || GetAsyncKeyState(VK_LBUTTON) < 0 || GetWindowRect(window, &mut at) == 0 {
+            if hangs || !has_title_bar || IsIconic(window) != 0 || IsZoomed(window) != 0 || GetAsyncKeyState(VK_LBUTTON) < 0 || GetWindowRect(window, &mut at) == 0 {
                 continue;
             }
-            let Some((x, y)) = logic::rescue([at.left, at.top, at.right, at.bottom], screen) else { continue };
-            if !hangs {
+            if let Some((x, y)) = logic::rescue([at.left, at.top, at.right, at.bottom], screen) {
                 // Without waiting, in case it starts to hang now.
                 SetWindowPos(window, null_mut(), x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
-            } else if with(|state| !state.rescued.contains(&window)) {
-                // The program never learns its new place, so this is done only once.
-                with(|state| state.rescued.push(window));
-                start::ask_window_manager(window, "windowmove", &format!("{x} {y}"));
             }
         }
     }
@@ -399,7 +392,7 @@ unsafe extern "system" fn strip_procedure(window: Handle, message: u32, wide: us
             });
             if let Some(chosen) = chosen {
                 if IsHungAppWindow(chosen) != 0 {
-                    start::ask_window_manager(chosen, "windowactivate", "");
+                    start::activate_hanging(chosen);
                 } else {
                     ShowWindowAsync(chosen, SW_RESTORE);
                     SetForegroundWindow(chosen);

@@ -81,12 +81,12 @@ fn start_program(path: &Path, options: &str, folder: Option<&Path>) -> Result<Ha
     }
 }
 
-/// Asks the window manager to do something with a window. That also works when the program
-/// behind the window does not answer. On Windows itself this does nothing.
-pub fn ask_window_manager(window: Handle, action: &str, options: &str) {
+/// Shows a minimised window whose program does not answer. Only the window manager can do that.
+/// On Windows itself this does nothing.
+pub fn activate_hanging(window: Handle) {
     let number = unsafe { GetPropW(window, wide("__wine_x11_whole_window").as_ptr()) } as usize;
     if number != 0 {
-        if let Ok(process) = start_program(Path::new(r"Z:\usr\bin\xdotool"), format!("{action} {number} {options}").trim_end(), None) {
+        if let Ok(process) = start_program(Path::new(r"Z:\usr\bin\xdotool"), &format!("windowactivate {number}"), None) {
             unsafe { CloseHandle(process) };
         }
     }

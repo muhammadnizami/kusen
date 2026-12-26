@@ -59,7 +59,7 @@ keys alt+f4
 until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
 
 # R7 and R13: a window that hangs is minimised, comes back, and can be ended.
-run cd /home/user/Desktop; rm *; for n in hang outside-hang without-title; do cp /run/job/files/window.exe $n.exe; done
+run cd /home/user/Desktop; rm *; for n in hang without-title; do cp /run/job/files/window.exe $n.exe; done
 wait 2
 double-click 50 52
 until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang$'
@@ -76,15 +76,8 @@ wait 1
 picture robust-hanging-back
 run pkill -9 -f 'Desktop.hang[.]exe'
 
-# R15: a window opens outside the screen and hangs at once.
-double-click 50 156
-wait 10
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: outside-hang' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{exit !($4 >= 0 && $6 >= 0 && $4 + $8 <= 1290 && $6 <= 780)}'
-picture robust-outside-and-hanging
-run pkill -9 -f 'outside-hang[.]exe'
-
 # R7: a window without a title bar minimises itself.
-double-click 50 260
+double-click 50 156
 until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^strip$'
 wait 1
 picture robust-without-title

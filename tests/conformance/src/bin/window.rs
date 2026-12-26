@@ -1,7 +1,7 @@
 //! A window that behaves well, hangs, crashes or draws in 3D, for the desktop
 //! tests (FSD 002, R13 to R15). Written from Microsoft's public documentation.
 //!
-//! Usage: window.exe normal|hang|crash|draw|outside|outside-hang|full-crash|without-title|forbidden [X Y]
+//! Usage: window.exe normal|hang|crash|draw|outside|full-crash|without-title|forbidden [X Y]
 //! Without options, the name of the file says what to do, so that a double-click can start each kind.
 #![allow(non_snake_case)]
 #![windows_subsystem = "windows"] // no console window in front of it
@@ -171,7 +171,7 @@ fn draw(window: Handle) {
 fn main() {
     let options: Vec<String> = std::env::args().skip(1).collect();
     let mode = mode();
-    let anywhere = if mode.starts_with("outside") { 20000 } else { i32::MIN };
+    let anywhere = if mode == "outside" { 20000 } else { i32::MIN };
     let place = |n: usize| options.get(n).map_or(anywhere, |text| text.parse().expect("not a number"));
     let name = wide("TestWindow");
     let window = unsafe {
@@ -205,9 +205,6 @@ fn main() {
             }
             while answer_for(60) {}
         }
-        "outside-hang" => loop {
-            std::thread::sleep(Duration::from_secs(60));
-        },
         "without-title" => {
             answer_for(1);
             unsafe { ShowWindow(window, 6) }; // minimise

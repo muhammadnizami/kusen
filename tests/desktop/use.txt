@@ -123,7 +123,7 @@ double-click 50 572
 wait 3
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: outside$' getwindowgeometry
 # Inside 1280 x 800, title bar included.
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: outside$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{exit !($4 >= 0 && $6 >= 0 && $4 + $8 <= 1290 && $6 <= 780)}'
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: outside$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 >= 0 && $6 >= 0 && $4 + $8 <= 1290 && $6 <= 780)} END {exit !good}'
 picture C12-outside
 
 # C11: the desktop itself is stopped.
