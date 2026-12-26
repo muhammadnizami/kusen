@@ -1,5 +1,0 @@
-# Shows why the screen sometimes does not start. For the investigation only.
-run ls /dev/dri 2>&1 || echo no graphics card yet
-run systemd-run --unit=screen Xorg :0 -nolisten tcp -ac vt7
-wait 4
-run ls /dev/dri; systemctl is-active screen; journalctl -u screen -o cat --no-pager | grep -E 'EE|no screens' | head -5; true

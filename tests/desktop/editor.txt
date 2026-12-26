@@ -1,9 +1,11 @@
 # FSD 004, C1 and C4: type a sentence into a Windows program, save it and switch off.
+# The graphics card appears a moment after the machine takes commands.
 until 30 test -e /dev/dri/card0
 run systemd-run --unit=screen Xorg :0 -nolisten tcp -ac vt7
 until 30 test -S /tmp/.X11-unix/X0
 run systemd-run --unit=editor --uid=user --setenv=HOME=/home/user --setenv=DISPLAY=:0 --setenv=WINEDEBUG=-all "--setenv=WINEDLLOVERRIDES=mscoree,mshtml=" wine explorer /desktop=Test,1280x800 notepad 'C:\note.txt'
-until 90 pgrep -x notepad.exe
+# Programs in Wine show up under their Windows command line.
+until 90 ps -eo args | grep '^[^ ]*notepad'
 wait 5
 still 60
 picture question
