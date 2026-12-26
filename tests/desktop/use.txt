@@ -26,13 +26,15 @@ until 30 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
 measure first start of a program
 wait 2
 picture C3-open
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' windowmove --sync 300 200 getwindowgeometry
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' windowmove --sync 300 200
 wait 1
-drag 500 212 700 312
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry
+picture C3-before
+drag 500 187 700 287
 wait 1
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry
 picture C3-moved
-drag 980 450 1080 450
+drag 974 450 1074 450
 wait 1
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry
 picture C3-resized
@@ -40,8 +42,15 @@ picture C3-resized
 click 1200 100
 wait 1
 picture C3-behind
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' windowclose
-until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+click 1020 287
+wait 2
+picture C3-minimised
+click 90 784
+wait 2
+picture C3-restored
+click 1062 287
+wait 2
+picture C3-closed
 
 # C4: the keyboard only. The icon that was started last is still selected.
 click 50 260
@@ -74,7 +83,7 @@ picture C10-crashed-and-hanging
 run ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: crash$'
 run tr -d '\r' < /home/user/.wine/drive_c/test-record.txt
 expect hang: hangs now
-click 670 90
+click 662 87
 wait 12
 picture C10-closing
 
@@ -83,7 +92,8 @@ run sha256sum /etc/hostname > /run/hostname
 double-click 50 260
 until 10 grep 'forbidden: ' /home/user/.wine/drive_c/test-record.txt | grep -v open
 run grep refused /home/user/.wine/drive_c/test-record.txt && sha256sum -c /run/hostname
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: forbidden$' windowclose
+keys alt+f4
+until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: forbidden$'
 
 # C12: a program asks for a place outside the screen.
 double-click 50 572

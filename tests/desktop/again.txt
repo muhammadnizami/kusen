@@ -1,0 +1,11 @@
+# FSD 002, C7: the second start from the same disk, after a clean switch-off. Also C6: the largest screen.
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+still 20
+picture C6-largest-screen
+run journalctl --no-pager -b -1 -n 3; journalctl --no-pager -k | grep -i 'ext4.*vda'
+run ! journalctl --no-pager -k | grep -iE 'recovery|orphan|ext4.*error'
+double-click 50 468
+until 30 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+picture C6-window
+power-button
+off 60

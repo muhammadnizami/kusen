@@ -1,7 +1,7 @@
 # How title bars look. The space around the content makes the edges easy to grab.
 border.width: 1
 padding.width: 6
-padding.height: 4
+padding.height: 5
 window.client.padding.width: 4
 window.client.padding.height: 0
 window.handle.width: 5

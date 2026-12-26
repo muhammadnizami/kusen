@@ -103,8 +103,16 @@ jobs:
           grep 'The program said: crash.exe crashes on purpose' out/crash.txt
       - name: Use the desktop
         run: |
-          mkdir -p out/files && cp out/window.exe out/files/
-          python3 tools/operate_vm.py --image build/image --steps tests/desktop/use.txt --files out/files --out out/use
+          mkdir -p out/files && cp out/window.exe out/files/ && cp --sparse=always build/image/root.img build/used.img
+          python3 tools/operate_vm.py --image build/image --steps tests/desktop/use.txt --files out/files --out out/use --disk build/used.img
+          fsck.ext4 -fn build/used.img
+          python3 tools/operate_vm.py --image build/image --steps tests/desktop/again.txt --out out/again --disk build/used.img --size 1920x1080
+          { echo; echo '## Measurements'; echo; sed 's/^/- /' out/use/measures.txt; grep -h 'memory in use = [0-9]' out/use/steps.txt | sed 's/^ */- /'; } | tee -a out/report/README.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Build with another name
+        run: |
+          python3 -c 'import json; brand = json.load(open("branding/branding.json")); brand.update(name="Example", id="example"); json.dump(brand, open("build/example.json", "w"))'
+          BRANDING=$PWD/build/example.json bash image/build.sh build/example > build/example.log
+          python3 tools/operate_vm.py --image build/example --steps tests/desktop/name.txt --out out/name
       - name: Operate a program with the mouse and the keyboard
         run: |
           before=$(sha256sum build/image/root.img)

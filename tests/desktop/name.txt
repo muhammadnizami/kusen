@@ -1,0 +1,8 @@
+# FSD 002, C8: an image built with another name in the branding file.
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+run echo text > /home/user/Desktop/broken.exe; hostname; cat /etc/os-release
+wait 2
+double-click 50 52
+until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Example$'
+wait 1
+picture C8-other-name

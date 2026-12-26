@@ -325,9 +325,9 @@ def operate(steps, command, out, size):
             machine.close()
 
 
-def machine_command(image, job, out, size):
+def machine_command(image, job, out, size, disk=None):
     def command(control, commands):
-        return run_vm.hardware(image, job, out) + [
+        return run_vm.hardware(image, job, out, disk=disk) + [
             "-device", "virtio-vga,xres=%d,yres=%d" % size, "-device", "virtio-tablet-pci", "-device", "virtio-keyboard-pci",
             "-serial", "tcp:127.0.0.1:%d" % commands, "-qmp", "tcp:127.0.0.1:%d" % control]
     return command
@@ -340,6 +340,7 @@ def main():
     parser.add_argument("--out", type=pathlib.Path, required=True, help="folder for the pictures and the record; every .png in it is deleted first")
     parser.add_argument("--files", type=pathlib.Path, help="folder that appears in the machine as /run/job/files")
     parser.add_argument("--size", default="1280x800", help="of the screen, for example 1920x1080")
+    parser.add_argument("--disk", type=pathlib.Path, help="copy of root.img to use and to change; without it every change is forgotten")
     args = parser.parse_args()
     size = tuple(int(length) for length in args.size.split("x"))
     out = args.out.resolve()
@@ -353,7 +354,7 @@ def main():
         print("operate_vm: FAIL, %s" % problem)
         return 1
     job = run_vm.make_job_disk(out, {"operate": ""}, args.files)
-    problem = operate(steps, machine_command(args.image.resolve(), job, out, size), out, size)
+    problem = operate(steps, machine_command(args.image.resolve(), job, out, size, args.disk and args.disk.resolve()), out, size)
     print("operate_vm: " + ("FAIL, " + problem if problem else "every step worked"))
     return 1 if problem else 0
 

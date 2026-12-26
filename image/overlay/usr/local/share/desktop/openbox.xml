@@ -6,8 +6,8 @@
   <theme>
     <name>Plain</name>
     <titleLayout>NLIMC</titleLayout>
-    <font place="ActiveWindow"><name>Tahoma</name><size>9</size></font>
-    <font place="InactiveWindow"><name>Tahoma</name><size>9</size></font>
+    <font place="ActiveWindow"><name>Tahoma</name><size>11</size></font>
+    <font place="InactiveWindow"><name>Tahoma</name><size>11</size></font>
   </theme>
   <desktops><number>1</number><popupTime>0</popupTime></desktops>
   <resize><drawContents>yes</drawContents></resize>

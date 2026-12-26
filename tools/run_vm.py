@@ -43,8 +43,9 @@ def make_job_disk(out, notes, files=None, program=None):
     return disk
 
 
-def hardware(image, job, out, options=""):
-    """The part of the machine that every kind of test needs. options: for the kernel."""
+def hardware(image, job, out, options="", disk=None):
+    """The part of the machine that every kind of test needs. options: for the kernel.
+    disk: use this copy of root.img and keep what the machine changes on it."""
     fast = os.access("/dev/kvm", os.R_OK | os.W_OK)
     print("run_vm: starting, %s" % ("with KVM" if fast else "without KVM, this is slow"), flush=True)
     return [
@@ -52,7 +53,7 @@ def hardware(image, job, out, options=""):
         "-smp", "2", "-m", "2048", "-no-reboot", "-nic", "none", "-display", "none", "-vga", "none",
         "-kernel", str(image / "vmlinuz"), "-initrd", str(image / "initrd.img"),
         "-append", "root=/dev/vda rw quiet console=ttyS0 " + options,
-        "-drive", "file=%s,format=raw,if=virtio,snapshot=on" % (image / "root.img"),
+        "-drive", "file=%s,format=raw,if=virtio,snapshot=%s" % (disk or image / "root.img", "off" if disk else "on"),
         "-drive", "file=%s,format=raw,if=virtio,readonly=on" % job,
         "-serial", "file:%s" % (out / "console.log"),
     ]
