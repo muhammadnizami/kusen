@@ -3,6 +3,7 @@
 until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
 run cp /run/job/files/window.exe /home/user/Desktop/normal.exe; pgrep -f 'desktop[.]exe' > /run/desktop
 wait 3
+run env DISPLAY=:0 xprop -root _NET_ACTIVE_WINDOW; env DISPLAY=:0 xprop -name desktop
 
 # R5: the keyboard works although the mouse was never used, and again after a window was closed.
 keys down
