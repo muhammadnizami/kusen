@@ -157,7 +157,8 @@ jobs:
         if: success() || failure()
         shell: bash
         run: |
-          python3 tools/compare.py --windows out/windows32.txt --ours out/vm32/results.txt --report out/report32/README.md --commit "$GITHUB_SHA"
+          python3 tools/compare.py --windows out/windows32.txt --ours out/vm32/results.txt --report out/report32/README.md \
+            --known tests/conformance/known-differences-32-bit.json --commit "$GITHUB_SHA"
           diff <(grep -v '^#' out/vm/results.txt) <(grep -v '^#' out/vm-without/results.txt)
       - name: A program that hangs or crashes is reported
         run: |
