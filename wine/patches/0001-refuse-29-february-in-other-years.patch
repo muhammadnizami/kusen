@@ -1,0 +1,20 @@
+Refuse 29 February in years that do not have it.
+
+Wine looked up the length of every February as if it were a leap year, and
+turned 29 February 2023 into 1 March. Windows refuses it with error 87.
+
+Work item: https://github.com/muhammadnizami/kusen/issues/9
+Specification: FSD 005, R9
+Test: time.leap_day_in_wrong_year and time.leap_day in the probe
+
+--- a/dlls/ntdll/time.c
++++ b/dlls/ntdll/time.c
+@@ -167,7 +167,7 @@
+                 tfTimeFields->Month < 1 || tfTimeFields->Month > 12 ||
+                 tfTimeFields->Day < 1 ||
+                 tfTimeFields->Day > MonthLengths
+-                    [ tfTimeFields->Month ==2 || IsLeapYear(tfTimeFields->Year)]
++                    [ IsLeapYear(tfTimeFields->Year) ]
+                     [ tfTimeFields->Month - 1] ||
+                 tfTimeFields->Year < 1601 )
+             return FALSE;

@@ -1,0 +1,4 @@
+# The Wine release that we build. To move to another one, change both lines and check its signature:
+# https://gitlab.winehq.org/wine/wine/-/wikis/Source-Code
+VERSION=11.0
+SHA256=c07a6857933c1fc60dff5448d79f39c92481c1e9db5aa628db9d0358446e0701

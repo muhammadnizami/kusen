@@ -11,7 +11,7 @@ Environment="WINEDLLOVERRIDES=mscoree,mshtml=;winedbg.exe=d" WINEDEBUG=-all
 # The name and version that the desktop shows.
 EnvironmentFile=/etc/os-release
 ExecStartPre=/usr/local/lib/desktop/wait-for-screen
-ExecStart=/usr/bin/wine /usr/local/lib/desktop/desktop.exe
+ExecStart=/usr/local/bin/wine /usr/local/lib/desktop/desktop.exe
 Restart=always
 RestartSec=0.2
 # Programs that were started from the desktop stay open when it crashes.

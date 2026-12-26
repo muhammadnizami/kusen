@@ -1,6 +1,7 @@
 #!/bin/bash
-# Builds the test image: Debian packages, our desktop, the files in overlay/ and the branding.
+# Builds the test image: Debian packages, our Wine, our desktop, the files in overlay/ and the branding.
 # Needs root on Debian 13, with the packages named in .github/workflows/tests.yml.
+# The first time it also builds Wine, which needs the packages in wine/packages.txt.
 #
 # Usage: image/build.sh OUTPUT-FOLDER    writes root.img, vmlinuz and initrd.img
 # BRANDING=other.json builds it with another name.
@@ -15,12 +16,28 @@ out=$(realpath "$out")
 # rustup installs the version of Rust named in desktop/rust-toolchain.toml.
 export CARGO_TARGET_DIR=$out/desktop
 (cd "$here/../desktop" && cargo build --release --locked --target x86_64-pc-windows-gnu)
+wine=$(bash "$here/../wine/build.sh" "$here/../build/wine" | tail -n 1)
 version=$(cat "$here/../VERSION")
 
 brand() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "${BRANDING:-$here/../branding/branding.json}" "$1"; }
 
 mmdebstrap --mode=root --variant=minbase \
-  --include="$(grep -v '^#' "$here/packages.txt" | paste -sd,)" trixie "$root"
+  --setup-hook="mkdir -p \"\$1/etc/apt\" && cp -r '$here/overlay/etc/apt/preferences.d' \"\$1/etc/apt/\"" \
+  --include="$(grep -v '^#' "$here/packages.txt" | paste -sd,)" trixie "$root" - <<END
+deb http://deb.debian.org/debian trixie main
+deb http://deb.debian.org/debian trixie-updates main
+deb http://deb.debian.org/debian trixie-backports main
+deb http://security.debian.org/debian-security trixie-security main
+END
+
+tar -xzf "$wine" -C "$root"
+# So that title bars can use Wine's fonts, too.
+mkdir -p "$root/usr/local/share/fonts"
+ln -s ../wine/fonts "$root/usr/local/share/fonts/wine"
+chroot "$root" ldconfig
+missing=$(chroot "$root" sh -c 'cd /usr/local && { ldd bin/wine bin/wineserver lib/wine/x86_64-unix/*.so | sed -n "s/^[[:space:]]*\(.*\) => not found.*/\1/p"
+  ldconfig -p | sed "s/^[[:space:]]*//; s/ .*//" | sort -u | comm -13 - share/wine/needed-libraries; } | sort -u')
+if [ -n "$missing" ]; then echo "image/build.sh: Wine needs libraries that are not in image/packages.txt:" $missing >&2; exit 1; fi
 
 cp -r --no-preserve=ownership "$here/overlay/." "$root/"
 chmod 755 "$root/usr/local/lib/test-run/run" "$root/usr/local/lib/desktop/wait-for-screen"

@@ -19,6 +19,7 @@ A free operating system that runs Windows programs. It combines the Linux kernel
 | `image/` | Builds the system image, for now only a test image |
 | `tests/conformance/` | The probe, a program that reports how Windows functions behave |
 | `tests/desktop/` | Steps that use the desktop with the mouse and the keyboard, and check what happens |
+| `wine/` | Builds our own Wine: one release and our patches |
 | `tools/` | Scripts that check, build and test |
 | `.githooks/` | Runs the safety check before each push |
 

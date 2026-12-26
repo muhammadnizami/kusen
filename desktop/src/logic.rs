@@ -88,9 +88,8 @@ pub fn problem_in(content: &[u8]) -> Option<&'static str> {
         return cut_off;
     }
     match number(header + 4).map(|machine| machine as u16) {
-        Some(0x8664) => None, // 64-bit, as this system
+        Some(0x8664 | 0x14C) => None, // 64-bit and 32-bit
         Some(0xAA64 | 0x1C0 | 0x1C4) => Some("It is made for another kind of processor (ARM)."),
-        Some(0x14C) => Some("It is a 32-bit program. They do not run here yet."),
         _ => cut_off,
     }
 }
@@ -192,9 +191,9 @@ mod tests {
             problem_in(&copy)
         };
         assert!(with(0xAA64).unwrap().contains("ARM"));
-        assert!(with(0x14C).unwrap().contains("32-bit"));
         assert!(with(0).unwrap().contains("damaged"));
         assert_eq!(with(0x8664), None);
+        assert_eq!(with(0x14C), None);
         assert!(problem_in(b"").unwrap().contains("empty"));
         assert!(problem_in(b"This is text").unwrap().contains("not a Windows program"));
         for cut in [2, 0x3D, 100, 130, 134] {

@@ -45,18 +45,24 @@ jobs:
         working-directory: tests/conformance
         env:
           RUSTFLAGS: -C target-feature=+crt-static
-        run: cargo test --release --locked && cargo build --release --locked && cargo test --release --locked --manifest-path ../../desktop/Cargo.toml
+        run: |
+          rustup target add i686-pc-windows-msvc
+          cargo build --release --locked --target i686-pc-windows-msvc
+          cargo test --release --locked && cargo build --release --locked && cargo test --release --locked --manifest-path ../../desktop/Cargo.toml
       - name: Run the probe on Windows
         run: |
           mkdir out
           cp tests/conformance/target/release/{probe,hang,crash,window,speed}.exe out/
-          out/probe.exe out/results.txt
-          {
-            echo "# system = $(powershell -NoProfile -Command '(Get-CimInstance Win32_OperatingSystem).Caption' | tr -d '\r')"
-            echo "# probe = $(sha256sum < out/probe.exe | cut -d' ' -f1)"
-            cat out/results.txt
-          } > out/windows.txt
-          cat out/windows.txt
+          for name in probe window; do cp tests/conformance/target/i686-pc-windows-msvc/release/$name.exe out/${name}32.exe; done
+          for size in '' 32; do
+            out/probe$size.exe out/results.txt
+            {
+              echo "# system = $(powershell -NoProfile -Command '(Get-CimInstance Win32_OperatingSystem).Caption' | tr -d '\r')"
+              echo "# probe = $(sha256sum < out/probe$size.exe | cut -d' ' -f1)"
+              cat out/results.txt
+            } > out/windows$size.txt
+            cat out/windows$size.txt
+          done
           out/speed.exe | tee out/speed-windows.txt
           # The probe only reports, it never judges (FSD 001, C9).
           if grep -iwE 'pass|passed|fail|failed' out/results.txt; then exit 1; fi
@@ -72,9 +78,48 @@ jobs:
           name: windows
           path: out
 
+  wine:
+    name: Build our own Wine, if it changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v7
+      - id: finished
+        uses: actions/cache@v6
+        with:
+          path: build/wine
+          key: wine-${{ hashFiles('wine/**') }}
+      - name: Install the build tools
+        if: steps.finished.outputs.cache-hit != 'true'
+        run: |
+          echo 'deb http://deb.debian.org/debian trixie-backports main' > /etc/apt/sources.list.d/backports.list
+          apt-get update -q && apt-get install -yq --no-install-recommends $(grep -v '^#' wine/packages.txt)
+      - name: The build refuses a wrong checksum, a patch that does not fit and old kernel headers
+        if: steps.finished.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p build
+          refuses() {
+            if bash build/$1/build.sh build/refused > build/$1.log 2>&1; then cat build/$1.log; echo "$1 was not refused"; exit 1; fi
+            tail -n 3 build/$1.log
+            grep "$2" build/$1.log
+          }
+          cp -r wine build/checksum && sed -i 's/^SHA256=c/SHA256=d/' build/checksum/release
+          refuses checksum 'another checksum'
+          cp -r wine build/patch && sed 's/tfTimeFields/changed/' wine/patches/0001-*.patch > build/patch/patches/0002-wrong.patch
+          refuses patch '0002-wrong.patch does not fit'
+          cp -r wine build/headers
+          refuses headers 'too old for NTSYNC'
+      - name: Build Wine
+        if: steps.finished.outputs.cache-hit != 'true'
+        run: |
+          apt-get install -yq --no-install-recommends linux-libc-dev/trixie-backports
+          bash wine/build.sh build/wine
+      - run: ls -l build/wine
+
   compare:
     name: Do the same on our system and compare
-    needs: windows
+    needs: [windows, wine]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     container:
@@ -82,21 +127,38 @@ jobs:
       options: --privileged
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        with:
+          path: build/wine
+          key: wine-${{ hashFiles('wine/**') }}
+          fail-on-cache-miss: true
       - name: Install the build tools
-        run: apt-get update -q && apt-get install -yq --no-install-recommends ca-certificates e2fsprogs gcc-mingw-w64-x86-64 gpg mmdebstrap python3 qemu-system-x86 rustup
+        run: apt-get update -q && apt-get install -yq --no-install-recommends ca-certificates e2fsprogs gcc-mingw-w64-x86-64 gpg mmdebstrap python3 qemu-system-x86 rustup sbsigntool
       - uses: actions/download-artifact@v8
         with:
           name: windows
           path: out
       - name: Build the test image
         run: bash image/build.sh build/image
+      - name: The kernel is Debian's, signed and newer than the one of the release
+        run: |
+          sbverify --list build/image/vmlinuz | tee out/signature.txt
+          grep 'Debian Secure Boot Signer' out/signature.txt
       - name: Run the probe in the virtual machine
-        run: python3 tools/run_vm.py --image build/image --program out/probe.exe --out out/vm
+        run: |
+          python3 tools/run_vm.py --image build/image --program out/probe.exe --out out/vm
+          python3 tools/run_vm.py --image build/image --program out/probe32.exe --out out/vm32
+          python3 tools/run_vm.py --image build/image --program out/probe.exe --out out/vm-without --kernel=modprobe.blacklist=ntsync
       - name: Compare with Windows
         run: |
           python3 tools/compare.py --windows out/windows.txt --ours out/vm/results.txt \
             --report out/report/README.md --summary "$GITHUB_STEP_SUMMARY" \
             --commit "$GITHUB_SHA" --run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+      - name: Compare 32-bit programs, and a machine without NTSYNC
+        if: success() || failure()
+        run: |
+          python3 tools/compare.py --windows out/windows32.txt --ours out/vm32/results.txt --report out/report32/README.md --commit "$GITHUB_SHA"
+          diff <(grep -v '^#' out/vm/results.txt) <(grep -v '^#' out/vm-without/results.txt)
       - name: A program that hangs or crashes is reported
         run: |
           for program in hang crash; do
@@ -112,7 +174,12 @@ jobs:
       - name: Measure how long threads wait for each other
         run: |
           python3 tools/run_vm.py --image build/image --program out/speed.exe --out out/speed
-          cat out/speed/results.txt
+          python3 tools/run_vm.py --image build/image --program out/speed.exe --out out/speed-without --kernel=modprobe.blacklist=ntsync
+          {
+            echo; echo '## How long threads wait for each other'; echo
+            echo '| Measurement | With NTSYNC | Without |'; echo '|---|---|---|'
+            paste -d= <(grep ' = .*microseconds' out/speed/results.txt) <(grep ' = .*microseconds' out/speed-without/results.txt) | awk -F' *= *' '{print "| " $1 " | " $2 " | " $4 " |"}'
+          } | tee -a out/report/README.md >> "$GITHUB_STEP_SUMMARY"
       - name: Use the desktop
         run: |
           mkdir -p out/files && cp out/window.exe out/*.lnk out/files/ && cp --sparse=always build/image/root.img build/used.img
@@ -120,6 +187,10 @@ jobs:
           fsck.ext4 -fn build/used.img
           python3 tools/operate_vm.py --image build/image --steps tests/desktop/again.txt --out out/again --disk build/used.img --size 1920x1080
           { echo; echo '## Measurements'; echo; sed 's/^/- /' out/use/measures.txt; grep -h 'memory in use = [0-9]' out/use/steps.txt | sed 's/^ */- /'; } | tee -a out/report/README.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Start a 32-bit program, and see that Wine uses NTSYNC
+        run: |
+          mkdir -p out/files32 && cp out/window32.exe out/files32/
+          python3 tools/operate_vm.py --image build/image --steps tests/desktop/wine.txt --files out/files32 --out out/wine
       - name: Try to break the desktop
         run: |
           python3 tests/desktop/giant-icon.py out/files/giant.exe
@@ -147,6 +218,7 @@ jobs:
           name: comparison
           path: |
             out/report
+            out/report32
             out/*.txt
             out/*/results.txt
             out/*/console.log

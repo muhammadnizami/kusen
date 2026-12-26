@@ -1,0 +1,13 @@
+# FSD 005, checks C6 and C9, at 1280 x 800.
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+run cp /run/job/files/window32.exe /home/user/Desktop/normal.exe
+# The program really is a 32-bit one: 014c in its header.
+run at=$(od -An -tu4 -j60 -N4 /home/user/Desktop/normal.exe | tr -d ' '); od -An -tx2 -j$((at + 4)) -N2 /home/user/Desktop/normal.exe
+expect 014c
+wait 2
+double-click 50 52
+until 30 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+wait 2
+picture C9-32-bit-program
+run ls -l /proc/$(pgrep -x wineserver)/fd | grep /dev/ntsync
+run uname -r; /usr/local/bin/wine --version
