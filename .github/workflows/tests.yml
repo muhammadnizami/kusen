@@ -155,6 +155,7 @@ jobs:
             --commit "$GITHUB_SHA" --run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
       - name: Compare 32-bit programs, and a machine without NTSYNC
         if: success() || failure()
+        shell: bash
         run: |
           python3 tools/compare.py --windows out/windows32.txt --ours out/vm32/results.txt --report out/report32/README.md --commit "$GITHUB_SHA"
           diff <(grep -v '^#' out/vm/results.txt) <(grep -v '^#' out/vm-without/results.txt)
@@ -171,6 +172,7 @@ jobs:
           grep 'crashed or failed' out/crash.txt
           grep 'The program said: crash.exe crashes on purpose' out/crash.txt
       - name: Measure how long threads wait for each other
+        shell: bash
         run: |
           python3 tools/run_vm.py --image build/image --program out/speed.exe --out out/speed
           python3 tools/run_vm.py --image build/image --program out/speed.exe --out out/speed-without --kernel=modprobe.blacklist=ntsync
