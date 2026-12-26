@@ -75,7 +75,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install the build tools
-        run: apt-get update -q && apt-get install -yq --no-install-recommends cargo e2fsprogs gcc-mingw-w64-x86-64 gpg libstd-rust-dev-windows mmdebstrap python3 qemu-system-x86
+        run: apt-get update -q && apt-get install -yq --no-install-recommends ca-certificates e2fsprogs gcc-mingw-w64-x86-64 gpg mmdebstrap python3 qemu-system-x86 rustup
       - uses: actions/download-artifact@v8
         with:
           name: windows
