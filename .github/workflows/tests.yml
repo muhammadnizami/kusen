@@ -111,6 +111,8 @@ jobs:
           if python3 tools/operate_vm.py --image build/image --steps tests/desktop/failing.txt --out out/failing; then exit 1; fi
           grep 'PROBLEM at line 4: run echo two; false: the command failed' out/failing/steps.txt
           test -s out/failing/problem.png
+          if python3 tools/operate_vm.py --image build/image --steps tests/desktop/never.txt --out out/never; then exit 1; fi
+          grep 'PROBLEM at line 2: until 2 test -e /never: it did not succeed within 2 seconds' out/never/steps.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with:

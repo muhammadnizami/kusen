@@ -1,0 +1,2 @@
+# FSD 004, C2: this run has to fail because the step never becomes true.
+until 2 test -e /never
