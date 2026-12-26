@@ -21,6 +21,20 @@ pub const WC_ERR_INVALID_CHARS: u32 = 0x80;
 pub const MEM_COMMIT_RESERVE: u32 = 0x3000;
 pub const MEM_RELEASE: u32 = 0x8000;
 pub const PAGE_READWRITE: u32 = 0x4;
+pub const SEM_FAILCRITICALERRORS: u32 = 0x1;
+pub const PROCESS_TERMINATE_AND_WAIT: u32 = 0x10_0001;
+pub const WAIT_TIMEOUT: u32 = 258;
+pub const SEE_MASK_NOCLOSEPROCESS: u32 = 0x40;
+pub const SEE_MASK_FLAG_NO_UI: u32 = 0x400;
+pub const RT_ICON: *const u16 = 3 as *const u16;
+pub const RT_GROUP_ICON: *const u16 = 14 as *const u16;
+pub const SM_CXSCREEN: i32 = 0;
+pub const SM_CYSCREEN: i32 = 1;
+pub const SM_CXDOUBLECLK: i32 = 36;
+pub const SM_CYDOUBLECLK: i32 = 37;
+pub const WS_OVERLAPPEDWINDOW: u32 = 0xCF_0000;
+pub const CW_USEDEFAULT: i32 = i32::MIN;
+pub const SW_SHOWNORMAL: i32 = 1;
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
@@ -64,8 +78,76 @@ pub struct OsVersion {
     pub service_pack: [u16; 128],
 }
 
+#[repr(C)]
+pub struct StartupInfo {
+    pub size: u32,
+    pub reserved: *mut u16,
+    pub desktop: *mut u16,
+    pub title: *mut u16,
+    pub place_and_size: [u32; 8],
+    pub show: u16,
+    pub reserved_size: u16,
+    pub reserved_bytes: *mut u8,
+    pub standard_handles: [Handle; 3],
+}
+
+#[repr(C)]
+pub struct ProcessInformation {
+    pub process: Handle,
+    pub thread: Handle,
+    pub process_id: u32,
+    pub thread_id: u32,
+}
+
+#[repr(C)]
+pub struct ShellExecuteInfo {
+    pub size: u32,
+    pub mask: u32,
+    pub window: Handle,
+    pub verb: *const u16,
+    pub file: *const u16,
+    pub parameters: *const u16,
+    pub directory: *const u16,
+    pub show: i32,
+    pub instance: Handle,
+    pub id_list: *mut c_void,
+    pub class: *const u16,
+    pub class_key: Handle,
+    pub hot_key: u32,
+    pub icon_or_monitor: Handle,
+    pub process: Handle,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct Rect {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+#[repr(C)]
+#[derive(Default)]
+pub struct WindowPlacement {
+    pub size: u32,
+    pub flags: u32,
+    pub show: u32,
+    pub minimised: [i32; 2],
+    pub maximised: [i32; 2],
+    pub normal: Rect,
+}
+
 #[link(name = "kernel32")]
 extern "system" {
+    pub fn SetErrorMode(mode: u32) -> u32;
+    pub fn CreateProcessW(program: *const u16, command: *mut u16, process_security: *const c_void, thread_security: *const c_void, inherit: i32, flags: u32, environment: *const c_void, folder: *const u16, startup: *const StartupInfo, information: *mut ProcessInformation) -> i32;
+    pub fn OpenProcess(access: u32, inherit: i32, process_id: u32) -> Handle;
+    pub fn TerminateProcess(process: Handle, code: u32) -> i32;
+    pub fn WaitForSingleObject(handle: Handle, milliseconds: u32) -> u32;
+    pub fn BeginUpdateResourceW(file: *const u16, delete_existing: i32) -> Handle;
+    pub fn UpdateResourceW(update: Handle, kind: *const u16, name: *const u16, language: u16, data: *const c_void, size: u32) -> i32;
+    pub fn EndUpdateResourceW(update: Handle, discard: i32) -> i32;
     pub fn GetLastError() -> u32;
     pub fn SetLastError(code: u32);
     pub fn CloseHandle(handle: Handle) -> i32;
@@ -94,6 +176,24 @@ extern "system" {
     pub fn SetEnvironmentVariableW(name: *const u16, value: *const u16) -> i32;
     pub fn GetEnvironmentVariableW(name: *const u16, buffer: *mut u16, size: u32) -> u32;
     pub fn ExpandEnvironmentStringsW(source: *const u16, target: *mut u16, size: u32) -> u32;
+}
+
+#[link(name = "user32")]
+extern "system" {
+    pub fn GetDoubleClickTime() -> u32;
+    pub fn GetSystemMetrics(index: i32) -> i32;
+    pub fn PrivateExtractIconsW(file: *const u16, index: i32, width: i32, height: i32, icons: *mut Handle, ids: *mut u32, count: u32, flags: u32) -> u32;
+    pub fn DestroyIcon(icon: Handle) -> i32;
+    pub fn CreateWindowExW(extended_style: u32, class: *const u16, title: *const u16, style: u32, x: i32, y: i32, width: i32, height: i32, parent: Handle, menu: Handle, instance: Handle, parameter: *const c_void) -> Handle;
+    pub fn ShowWindow(window: Handle, command: i32) -> i32;
+    pub fn GetWindowRect(window: Handle, rect: *mut Rect) -> i32;
+    pub fn SetWindowPlacement(window: Handle, placement: *const WindowPlacement) -> i32;
+    pub fn DestroyWindow(window: Handle) -> i32;
+}
+
+#[link(name = "shell32")]
+extern "system" {
+    pub fn ShellExecuteExW(info: *mut ShellExecuteInfo) -> i32;
 }
 
 #[link(name = "ntdll")]

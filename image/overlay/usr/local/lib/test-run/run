@@ -6,7 +6,7 @@ job=/run/job
 port=/dev/ttyS1
 # Without its crash handler (winedbg), Wine passes on how a crashed program ended.
 # With it, a crash sometimes looks like a normal end.
-as_user=(runuser -u user -- env HOME=/home/user WINEDEBUG=-all WINEDLLOVERRIDES='mscoree,mshtml=;winedbg.exe=d')
+as_user=(runuser -u user -- env HOME=/home/user DISPLAY=:0 WINEDEBUG=-all WINEDLLOVERRIDES='mscoree,mshtml=;winedbg.exe=d')
 
 finish() {
   printf '\nRUN-END %s\n' "$1" > $port
@@ -19,6 +19,11 @@ mkdir -p $job
 mount -o ro LABEL=job $job || finish no-job-disk
 limit=$(cat $job/limit)
 . /etc/os-release
+
+# A screen that exists only in memory, for programs that open windows.
+runuser -u user -- Xvfb :0 -screen 0 1280x800x24 -nolisten tcp -displayfd 1 > /run/screen 2> /dev/null &
+for _ in {1..100}; do [ -s /run/screen ] && break; sleep 0.1; done
+[ -s /run/screen ] || finish no-screen
 
 timeout --kill-after=10 "$limit" "${as_user[@]}" wine $job/program.exe > /run/output 2> /run/errors
 status=$?

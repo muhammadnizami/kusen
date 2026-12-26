@@ -8,3 +8,4 @@ systemd-sysv
 udev
 wine
 wine64
+xvfb

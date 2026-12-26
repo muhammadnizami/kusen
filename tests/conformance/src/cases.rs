@@ -8,7 +8,7 @@ use std::ffi::c_void;
 use std::mem::size_of;
 use std::ptr::{null, null_mut};
 
-type Emit<'a> = &'a mut dyn FnMut(&str, String);
+pub type Emit<'a> = &'a mut dyn FnMut(&str, String);
 
 pub fn run_all(emit: Emit) {
     // No case may see an error code that an earlier one left behind.
@@ -24,6 +24,7 @@ pub fn run_all(emit: Emit) {
     memory(emit);
     modules(emit);
     environment(emit);
+    crate::desktop::run_all(emit);
 }
 
 pub fn windows_version() -> String {
@@ -33,7 +34,7 @@ pub fn windows_version() -> String {
 }
 
 /// Text as Windows wants it: UTF-16 with a zero at the end.
-fn wide(text: &str) -> Vec<u16> {
+pub fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
 }
 
@@ -42,7 +43,7 @@ fn text(units: &[u16]) -> String {
 }
 
 /// The error of the call just before. Must come directly after that call.
-fn error() -> String {
+pub fn error() -> String {
     format!("error {}", unsafe { GetLastError() })
 }
 

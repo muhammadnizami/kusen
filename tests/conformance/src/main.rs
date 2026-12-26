@@ -8,6 +8,7 @@
 
 mod api;
 mod cases;
+mod desktop;
 
 use std::fs::File;
 use std::io::{self, Write};
@@ -24,6 +25,15 @@ fn a_line_break_does_not_look_like_part_of_a_path() {
 }
 
 fn main() -> io::Result<()> {
+    // One case starts the probe again to act as other programs.
+    match std::env::args().nth(1).as_deref() {
+        Some("--start-another") => return desktop::start_another(),
+        Some("--wait") => {
+            std::thread::sleep(std::time::Duration::from_secs(30));
+            return Ok(());
+        }
+        _ => {}
+    }
     let mut out: Box<dyn Write> = match std::env::args_os().nth(1) {
         Some(path) => Box::new(File::create(path)?),
         None => Box::new(io::stdout()),
