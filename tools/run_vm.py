@@ -60,8 +60,18 @@ def read_port(log):
     return (body[:end.start()].strip("\n") + "\n", end.group(1)) if end else (body, None)
 
 
+def last_words(console):
+    """Returns the error messages of the program. The machine writes them to its console, not to the results."""
+    text = console.read_text("utf-8", "replace") if console.exists() else ""
+    return [line.partition("program: ")[2] for line in text.splitlines() if "program: " in line]
+
+
 def explain(status, results, limit):
-    """Returns why the run failed, or None if the program ended normally."""
+    """Returns why the run failed, or None if the program ended normally.
+
+    The machine ends a slow program with 124, or 137 if it has to use force. A program
+    that ends itself with one of these numbers looks the same.
+    """
     if status == "0" and results.endswith("\n%s\n" % LAST_LINE):
         return None
     if status == "0":
@@ -112,6 +122,8 @@ def main():
     if problem:
         print("run_vm: FAIL, %s" % problem)
         console = out / "console.log"
+        for line in last_words(console):
+            print("The program said: " + line)
         if "virtual machine" in problem and console.exists():
             print("Last lines of the console:")
             print("\n".join(console.read_text("utf-8", "replace").splitlines()[-30:]))

@@ -14,9 +14,10 @@ EXPLAINED = {"a.one": "First thing", "a.two": "Use / instead of \\, and *more*"}
 RESULTS = {"a.one": "ok", "a.two": "error 2"}
 KNOWN = {"a.two": {"windows": "error 2", "ours": "error 3", "reason": "Not built yet."}}
 WINDOWS = "# system = Windows 11\n# version = 10\n# probe = 1\na.one = ok\na.two = error 2\n# finished\n"
-GOOD = WINDOWS.replace("Windows 11", "Ours\n# kernel = K\n# wine = W\n# network = none")
+OURS = compare.NAME + " test image"
+GOOD = WINDOWS.replace("Windows 11", OURS + "\n# kernel = K\n# wine = W\n# network = none")
 DETAILS = {"version": "10", "probe": "1", "finished": ""}
-OUR_DETAILS = {"system": "Ours", "kernel": "K", "wine": "W", "network": "none", **DETAILS}
+OUR_DETAILS = {"system": OURS, "kernel": "K", "wine": "W", "network": "none", **DETAILS}
 
 
 class Judge(unittest.TestCase):
@@ -70,16 +71,16 @@ class CommandLine(unittest.TestCase):
     def write(self, name, content):
         (self.folder / name).write_bytes(content.encode("utf-8", "surrogateescape"))
 
-    def compare(self, windows, ours, known=None):
+    def compare(self, windows, ours, known=None, explained=None):
         """Returns the exit code, the report and what was printed."""
         self.write("windows.txt", windows)
         self.write("ours.txt", ours)
-        self.write("cases.json", json.dumps(EXPLAINED))
+        self.write("cases.json", json.dumps(EXPLAINED if explained is None else explained))
         self.write("known.json", json.dumps(known or {}))
         done = subprocess.run(
             [sys.executable, compare.__file__, "--windows", "windows.txt", "--ours", "ours.txt",
              "--cases", "cases.json", "--known", "known.json", "--report", "report/README.md",
-             "--summary", "summary.md"],
+             "--summary", "summary.md", "--commit", "abc", "--run", "https://x.test/1"],
             cwd=str(self.folder), env={**os.environ, "PYTHONIOENCODING": "ascii"},
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         report = self.report.read_text(encoding="utf-8") if self.report.exists() else ""
@@ -131,12 +132,14 @@ class CommandLine(unittest.TestCase):
     def test_results_must_say_where_they_come_from(self):
         for line, label in (("# probe = 1\n", "Test program"), ("# version = 10\n", "Windows version")):
             self.assertFails(WINDOWS.replace(line, ""), GOOD.replace(line, ""), "from Windows do not say: " + label)
-        for line, label in (("# system = Ours\n", "System"), ("# kernel = K\n", "Kernel"), ("# wine = W\n", "Wine")):
+        for line, label in (("# system = %s\n" % OURS, "System"), ("# kernel = K\n", "Kernel"), ("# wine = W\n", "Wine")):
             self.assertFails(WINDOWS, GOOD.replace(line, ""), "do not say: " + label)
 
     def test_c8_results_from_the_wrong_system_fail(self):
-        self.assertFails(GOOD, GOOD, "The results given as Windows come from another system: Ours.")
-        self.assertFails(WINDOWS, WINDOWS, "The results given as %s come from another" % compare.NAME)
+        self.assertFails(GOOD, GOOD, "The results given as Windows come from another system: %s." % OURS)
+        for system in ("Windows 11", "Debian GNU/Linux 13 (trixie)", "Not " + OURS, compare.NAME + "ish"):
+            self.assertFails(WINDOWS, GOOD.replace(OURS, system),
+                             "The results given as %s come from another system: %s." % (compare.NAME, system))
 
     def test_c8_network_connection_fails(self):
         for line in ("# network = eth0\n", ""):
@@ -144,6 +147,40 @@ class CommandLine(unittest.TestCase):
 
     def test_program_that_stopped_early_fails(self):
         self.assertFails(WINDOWS, GOOD.replace("# finished\n", ""), "did not reach its end on " + compare.NAME)
+        self.assertFails(WINDOWS.replace("# finished\n", ""), GOOD, "did not reach its end on Windows")
+
+    def test_no_cases_at_all_fail(self):
+        code, report, _ = self.compare("", "", explained={})
+        self.assertEqual(code, 1)
+        self.assertIn("There are no cases.", report)
+
+    def test_c4_and_c5_report_says_why(self):
+        other = GOOD.replace("error 2", "error 3")
+        for ours, known, explained, reason in (
+                (GOOD, KNOWN, EXPLAINED, compare.FIXED), (GOOD.replace("error 2", "error 5"), KNOWN, EXPLAINED, compare.CHANGED),
+                (other, {"a.two": {**KNOWN["a.two"], "reason": " "}}, EXPLAINED, compare.NO_REASON),
+                (GOOD, {}, {"a.one": "First thing"}, compare.UNEXPLAINED)):
+            code, report, printed = self.compare(WINDOWS, ours, known, explained)
+            self.assertEqual(code, 1)
+            differences = report.partition("## Differences")[2].partition("## All cases")[0]
+            row, = [line for line in differences.splitlines() if "`a.two`" in line]
+            self.assertIn(reason, row)
+            self.assertIn("a.two: " + reason, printed)
+
+    def test_c6_report_has_all_its_parts_in_order(self):
+        code, report, _ = self.compare(WINDOWS, GOOD.replace("error 2", "error 3"), KNOWN)
+        self.assertEqual(code, 0)
+        head, _, rest = report.partition("## Differences")
+        differences, _, cases = rest.partition("## All cases")
+        self.assertIn("| System | Windows 11 | %s |" % OURS, head)
+        self.assertIn("| Windows version that programs see | 10 | 10 |", head)
+        self.assertIn("| Kernel |  | K |", head)
+        self.assertIn("| Wine |  | W |", head)
+        self.assertRegex(head, r"Compared on \d\d \w+ \d{4} at \d\d:\d\d UTC\. Commit: `abc`\. \[The run on GitHub\]\(https://x\.test/1\)")
+        self.assertIn("known difference. Not built yet.", differences)
+        self.assertNotIn("`a.one`", differences)
+        self.assertRegex(cases, r"`a\.one` \| First thing \| `ok` \| `ok` \| same")
+        self.assertRegex(cases, r"`a\.two`.*see Differences")
 
     def test_c3_empty_file_fails(self):
         self.assertFails(WINDOWS, "", "Cases that need attention: 2.")
@@ -151,6 +188,8 @@ class CommandLine(unittest.TestCase):
 
     def test_damaged_results_fail_with_a_report(self):
         self.assertFails(WINDOWS, GOOD + "a.one = ok\n", "Line 10 from %s repeats `a.one`." % compare.NAME)
+        for line in ("#", "# kern", "#nonsense", "# = 1"):
+            self.assertFails(WINDOWS, GOOD + line + "\n", "Line 10 from %s is not a result." % compare.NAME)
         self.assertFails(WINDOWS, GOOD + "nonsense\n", "Line 10 from %s is not a result." % compare.NAME)
 
     def test_invisible_characters_count(self):
@@ -187,6 +226,11 @@ class CaseList(unittest.TestCase):
         explained = json.loads((self.folder / "cases.json").read_text(encoding="utf-8"))
         self.assertEqual(in_probe, set(explained))
         self.assertEqual([case for case, text in explained.items() if len(text) < 10], [])
+
+    def test_c9_the_run_checks_that_the_probe_does_not_judge(self):
+        # Only a real run shows what the probe writes, so the check itself is in the workflow.
+        workflow = (compare.ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+        self.assertIn("grep -iwE 'pass|passed|fail|failed' out/results.txt", workflow)
 
     def test_known_differences_are_complete(self):
         known = json.loads((self.folder / "known-differences.json").read_text(encoding="utf-8"))

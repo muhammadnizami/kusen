@@ -42,6 +42,19 @@ class Run(unittest.TestCase):
         for sent in ("", "a = 1\n", "a = 1\n# finished\nmore\n"):
             self.assertIn("crashed or failed", self.run_machine("RUN-BEGIN\n%s\nRUN-END 0\n" % sent)[0])
 
+    def test_c7_program_that_was_ended_by_force(self):
+        self.assertIn("did not end within 1 seconds", self.run_machine("RUN-BEGIN\na = 1\n\nRUN-END 137\n")[0])
+
+    def test_c7_error_message_of_the_program_is_shown(self):
+        with tempfile.TemporaryDirectory() as folder:
+            console = pathlib.Path(folder) / "console.log"
+            console.write_bytes(b"starting\r\n[ 1.2] program: cannot create the test folder\r\nprogram: at line 5\r\nend\r\n")
+            self.assertEqual(run_vm.last_words(console), ["cannot create the test folder", "at line 5"])
+            self.assertEqual(run_vm.last_words(pathlib.Path(folder) / "none"), [])
+
+    def test_job_disk_that_cannot_be_read(self):
+        self.assertIn("could not read the job disk", self.run_machine("RUN-BEGIN\n\nRUN-END no-job-disk\n")[0])
+
     def test_machine_that_hangs(self):
         start = time.time()
         self.assertIn("stopped or hung", self.run_machine("RUN-BEGIN\na = 1\n", "time.sleep(60)")[0])

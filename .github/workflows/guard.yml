@@ -16,4 +16,6 @@ jobs:
         with:
           repository: muhammadnizami/kusen
           path: .guard-tool
-      - run: python3 .guard-tool/tools/guard.py --repo .
+      - env:
+          NAME: ${{ github.head_ref || github.ref }}
+        run: python3 .guard-tool/tools/guard.py --repo . --name "$NAME"

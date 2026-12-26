@@ -6,9 +6,9 @@ on:
 permissions:
   contents: read
 jobs:
-  tools:
-    name: Guard and tool tests
-    # A push to this repository already runs everything, also for its pull requests.
+  # On its own, so that it also runs when a test fails.
+  guard:
+    name: No secrets, personal data or Microsoft files
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -16,11 +16,21 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - env:
+          NAME: ${{ github.head_ref || github.ref }}
+        run: python3 tools/guard.py --name "$NAME"
+
+  tools:
+    name: Tool tests
+    # A push to this repository already runs everything, also for its pull requests.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
       - name: Test the tools
         working-directory: tools
         run: python3 -m unittest -v
-      - name: No secrets, personal data or Microsoft files
-        run: python3 tools/guard.py
 
   windows:
     name: Record what Windows does
@@ -48,6 +58,8 @@ jobs:
             cat out/results.txt
           } > out/windows.txt
           cat out/windows.txt
+          # The probe only reports, it never judges (FSD 001, C9).
+          if grep -iwE 'pass|passed|fail|failed' out/results.txt; then exit 1; fi
       - uses: actions/upload-artifact@v7
         with:
           name: windows
@@ -89,6 +101,7 @@ jobs:
           done
           grep 'did not end within 20 seconds' out/hang.txt
           grep 'crashed or failed' out/crash.txt
+          grep 'The program said: crash.exe crashes on purpose' out/crash.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with:

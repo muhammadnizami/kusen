@@ -5,7 +5,8 @@
 # Usage: image/build.sh OUTPUT-FOLDER    writes root.img, vmlinuz and initrd.img
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-out=${1:?usage: image/build.sh OUTPUT-FOLDER}
+case ${1:---help} in -*) sed -n '2,/^set /{s/^# \{0,1\}//p}' "$0"; exit 2 ;; esac
+out=$1
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 mkdir -p "$out"

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs program.exe from the job disk with Wine and reports to the host.
 #
-# The results go to the second serial port.
+# The results go to the second serial port, error messages to the console.
 job=/run/job
 port=/dev/ttyS1
 # Without its crash handler (winedbg), Wine passes on how a crashed program ended.
@@ -20,8 +20,9 @@ mount -o ro LABEL=job $job || finish no-job-disk
 limit=$(cat $job/limit)
 . /etc/os-release
 
-timeout --kill-after=10 "$limit" "${as_user[@]}" wine $job/program.exe > /run/output
+timeout --kill-after=10 "$limit" "${as_user[@]}" wine $job/program.exe > /run/output 2> /run/errors
 status=$?
+tail -n 20 /run/errors | sed 's/^/program: /' > /dev/console
 network=$(ls /sys/class/net | grep -vx lo | paste -sd' ')
 
 {

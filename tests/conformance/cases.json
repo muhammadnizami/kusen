@@ -37,7 +37,7 @@
   "memory.free_twice": "Give the same memory back twice",
   "module.load_missing": "Load a library that does not exist",
   "module.missing_function": "Look up a function that a library does not have",
-  "environment.expand": "Fill in one variable that exists and one that does not (the number is the length of the result)",
+  "environment.expand": "Fill in one variable that exists and one that does not (the number is the length of the result and one more, for the zero that ends a text)",
   "environment.read_missing": "Read a variable that does not exist",
   "environment.buffer_too_small": "Read a variable into too little space and see how much it needs"
 }

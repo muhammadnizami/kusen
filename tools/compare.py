@@ -49,11 +49,11 @@ def read_results(path, system):
     for number, line in enumerate(lines, 1):
         name, separator, value = line.partition(" = ")
         target = results
+        if not line:
+            continue
         if line.startswith("#"):
             target, name = details, name[1:].strip()
-        elif not line:
-            continue
-        elif not separator:
+        if not name or not separator and line != "# finished":
             problems.append("Line %d from %s is not a result." % (number, system))
             continue
         if name in target:
@@ -90,7 +90,8 @@ def find_problems(windows_details, our_details, verdicts):
     """Returns the reasons to fail, as sentences. No reasons means a pass."""
     problems = []
     for name, details, is_windows in (("Windows", windows_details, True), (NAME, our_details, False)):
-        if details.get("system") and ("Windows" in details["system"]) != is_windows:
+        right = re.search(r"\bWindows\b" if is_windows else "^" + re.escape(NAME) + r"\b", details.get("system", ""))
+        if details.get("system") and not right:
             problems.append("The results given as %s come from another system: %s." % (name, details["system"]))
         # An exit code alone is not enough: Linux keeps only its last byte.
         if "finished" not in details:
@@ -103,7 +104,9 @@ def find_problems(windows_details, our_details, verdicts):
     if our_details.get("network") != "none":
         problems.append("The virtual machine had a network connection, or did not say.")
     failing = sum(verdict not in PASSING for verdict in verdicts.values())
-    if failing or not verdicts:
+    if not verdicts:
+        problems.append("There are no cases.")
+    if failing:
         problems.append("Cases that need attention: %d." % failing)
     return problems
 

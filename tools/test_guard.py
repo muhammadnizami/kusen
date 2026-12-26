@@ -2,6 +2,7 @@
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -13,6 +14,46 @@ import guard
 TOKEN = "gh" + "p_" + "a1" * 18
 PASS = "pass" + "word"
 ADDRESS = "someone.private" + "@" + "mail.test"
+A1 = "a1" * 20
+WORD = "hunter2" + "hunter2"
+PICTURE = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\1\2\xff\n"
+# FSD 003, "What it stops": one line for each form. The first word is what the message has to say.
+KEYS = {
+    "private key": ["-----BEGIN RSA " + "PRIVATE KEY-----", "PuTTY-User-" + "Key-File-3: ssh-rsa"],
+    "GitHub token": [TOKEN, "github" + "_pat_" + A1],
+    "GitLab or npm token": ["glp" + "at-" + A1, "np" + "m_" + A1[:36]],
+    "Anthropic or OpenAI key": ["sk-" + "ant-" + A1],
+    "AWS key": ["AK" + "IA" + "ABCDEFGH12345678", "AS" + "IA" + "ABCDEFGH12345678"],
+    "Slack token": ["xo" + "xb-" + A1, "xa" + "pp-" + A1],
+    "Google key": ["AI" + "za" + A1[:35]],
+    "Stripe key": ["sk" + "_live_" + A1, "rk" + "_live_" + A1],
+    "session token": ["ey" + "J" + A1 + ".ey" + "J" + A1 + ".x"],
+    "authorization header": ["Author" + "ization: Bearer " + A1, "-H 'author" + "ization: Basic " + A1 + "'"],
+}
+PASSWORDS = [form.replace("PW", PASS).replace("VALUE", WORD) for form in (
+    "PW = 'correct-horse-battery'", '"PW": "correct-horse"', "'PW' => 'correct-horse'", 'PW := "correct-horse"',
+    "PW = 'costs$5%more'", "client_" + "secret = \"correct-horse\"", "pass" + "phrase = 'correct-horse'",
+    "PW: VALUE", "export DB_PW=VALUE", "PW = VALUE; more", "PW = VALUE  # note", '"PW": VALUE', "# PW = VALUE",
+    "// PW = VALUE", "<PW>correct-horse</PW>", "Server=db;User Id=me;PW=correct;", "PW=correct;Server=db",
+    "host=db user=me PW=correct dbname=x", "tool --PW VALUE --more", "tool --PW=VALUE more",
+    "db://" + "me:hunter2" + "@localhost/x", "redis://" + ":hunter2" + "@localhost/0")]
+FOLDERS = [form.replace("NAME", "janedoe") for form in (
+    "C:\\Users\\NAME\\x", "C:\\\\Users\\\\NAME", "/c/Users/NAME/x", "in /home/NAME/x", "C:\\users\\NAME", "C:\\USERS\\NAME",
+    "\\Users\\NAME\\x", "/Users/NAME/x", "file:///home/NAME/x", "-I/home/NAME/include", "[/home/NAME]",
+    "\\\\wsl$\\Ubuntu\\home\\NAME", "C:\\Documents and Settings\\NAME")]
+# FSD 003, "What it stops": how each kind of file begins.
+FILES = {
+    "Windows program": [b"MZ\x90\0"], "Linux program": [b"\x7fELF\2"],
+    "installer or an old Office file": [b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1\0"],
+    "debug file": [b"Microsoft C/C++ MSF 7.00\r\n\x1aDS\0"],
+    "font": [b"\0\1\0\0\0", b"OTTO\0", b"ttcf\0", b"wOFF\0", b"wOF2\0"],
+    "archive": [b"PK\3\4", b"7z\xbc\xaf\x27\x1c\0", b"Rar!\x1a\7", b"\x1f\x8b\x08\0", b"\xfd7zXZ\0", b"BZh9\1",
+                b"\x28\xb5\x2f\xfd\0", b"MSCF\0", b"name".ljust(257, b"\0") + b"ustar\x0000"],
+    "package": [b"!<arch>\ndebian-binary", b"\xed\xab\xee\xdb\3\0"],
+    "disk image": [b"\0" * 32769 + b"CD001\1", b"MSWIM\0\0\0", b"conectix\0", b"\0" * 1024 + b"conectix" + b"\0" * 504,
+                   b"vhdxfile\0", b"KDMV\1\0", b"# Disk DescriptorFile\nversion=1", b"QFI\xfb\0",
+                   b"\0" * 64 + b"\x7f\x10\xda\xbe", b"\0" * 510 + b"\x55\xaa", b"\0" * 1080 + b"\x53\xef"],
+}
 
 
 class CheckFile(unittest.TestCase):
@@ -26,33 +67,54 @@ class CheckFile(unittest.TestCase):
             PASS + " = read_from_user()", PASS + ": ${{ secrets.KEY }}", PASS + " = previous_value",
             "tokens = 12345678", "the token: a word", "/home/user/.wine and C:\\Users\\Public",
             "publicKeyToken='6595b64144ccf1df'", "git@github.com:someone/kusen.git", "icon@2x.png",
+            "No-Reply@service.test and donotreply@service.test", "C:\\Users\\...\\x and C:\\Users\\<name>",
+            "https://github.com/users/someone/projects/2 and https://site.test/home/page",
+            "tool --" + PASS + " \"$SECRET_1\" --token ${{ secrets.X1 }}", "--" + "token-count 12345678",
+            PASS + " = '%SECRET_1%'", "<" + PASS + "></" + PASS + ">", "Author" + "ization: Bearer $TOKEN",
             "C:\\Users\\All Users", "token = 0x00000008", "api_" + "key = 'YOUR_API_KEY'",
         ])
         self.assertEqual(guard.check_file("a.md", text.encode()), [])
         self.assertEqual(guard.check_file("a.md", b"MZ is how a Windows program starts"), [])
 
     def test_keys_and_tokens(self):
-        self.assertFinds("private key", "k", b"-----BEGIN RSA " + b"PRIVATE KEY-----")
-        self.assertFinds("GitHub token", "k", TOKEN.encode())
-        self.assertFinds("Anthropic or OpenAI key", "k", b"sk-" + b"ant-" + b"a1" * 20)
-        self.assertFinds("GitLab or npm token", "k", b"glp" + b"at-" + b"a1" * 10)
+        for kind, lines in KEYS.items():
+            for line in lines:
+                self.assertFinds("looks like a " + kind, "k", line.encode())
         self.assertFinds("GitHub token", "terminal.log", b"\x1b[0m\0" + TOKEN.encode())
-        self.assertFinds("contains a GitHub token", "a.png", b"\x89PNG\r\n\x1a\n\0" + TOKEN.encode())
+        self.assertFinds("looks like a GitHub token", "a.png", PICTURE + TOKEN.encode())
         self.assertFinds("file name, line 1", TOKEN, b"")
-        self.assertFinds("session token", "k", b"ey" + b"J" + b"a1" * 9 + b".ey" + b"J" + b"a1" * 9 + b".x")
 
     def test_passwords_in_many_forms(self):
-        for line in (PASS + " = 'correct-horse-battery'", '"%s": "correct-horse"' % PASS,
-                     "DB_%s=\"correct-horse\"" % PASS.upper(), "client_" + "secret = \"correct-horse\"",
-                     PASS + ": hunter2hunter2", "export DB_%s=hunter2hunter2" % PASS.upper(),
-                     PASS + " = hunter2hunter2; more", PASS + " = hunter2hunter2  # note",
-                     "db://" + "me:hunter2" + "@localhost/x"):
-            self.assertFinds("looks like a " + PASS, "k", line.encode())
+        for line in PASSWORDS:
+            for text in (line, line.replace(PASS, PASS.upper())):
+                self.assertFinds("looks like a " + PASS, "k", text.encode())
+
+    def test_files_that_are_not_text_are_searched_too(self):
+        for line in PASSWORDS + FOLDERS + [ADDRESS]:
+            self.assertEqual(len(guard.check_file("a.png", PICTURE + line.encode() + b"\1\2")), 1, line)
+            self.assertEqual(len(guard.check_file("a.log", b"one\x0f\n" + line.encode())), 1, line)
+
+    def test_colours_and_marks_do_not_hide_anything(self):
+        split = "\x1b[1;31m" + TOKEN[:9] + "\x1b[m" + TOKEN[9:]
+        self.assertFinds("line 2: looks like a GitHub token", "a.log", ("x\n" + split).encode())
+        self.assertFinds("GitHub token", "a.log", ("\x1b[38:5:1m" + TOKEN).encode())
+        self.assertFinds("looks like a " + PASS, "a.txt", b"\xef\xbb\xbf" + (PASS + ": " + WORD).encode())
+        self.assertFinds("user folder", "a.txt", b"\xef\xbb\xbf/home/janedoe/x")
+        self.assertFinds("GitHub token", "a.txt", "wide\n".encode("utf-16") + TOKEN.encode())
+
+    def test_each_problem_of_a_line_is_reported_once(self):
+        for data in (TOKEN.encode("utf-16"), ("\x1b[1m" + TOKEN).encode()):
+            self.assertEqual(len(guard.check_file("a.txt", data)), 1)
+
+    def test_everything_behind_two_megabytes_is_searched(self):
+        data = b"a\n" * (guard.MAX_BYTES // 2 + 1) + TOKEN.encode()
+        self.assertFinds("looks like a GitHub token", "big.txt", data)
 
     def test_text_written_by_powershell(self):
         for encoding in ("utf-16", "utf-16-le", "utf-16-be"):
             self.assertFinds("GitHub token", "k.txt", TOKEN.encode(encoding))
             self.assertFinds("email address", "k.txt", ADDRESS.encode(encoding))
+            self.assertFinds("looks like a " + PASS, "k.txt", (PASS + ": " + WORD).encode(encoding))
         self.assertFinds("GitHub token", "k.txt", ("\u0131\n" + TOKEN).encode("utf-16"))
 
     def test_finding_never_shows_what_it_found(self):
@@ -61,20 +123,23 @@ class CheckFile(unittest.TestCase):
                          ["line 1: contains an email address", "line 2: looks like a GitHub token"])
 
     def test_user_folders(self):
-        for path in ("C:\\Users\\%s\\x", "C:\\\\Users\\\\%s", "/c/Users/%s/x", "in /home/%s/x", "C:\\users\\%s"):
-            self.assertFinds("user folder", "a.md", (path % "someone").encode())
+        for path in FOLDERS:
+            self.assertFinds("user folder", "a.md", path.encode())
 
     def test_service_names_are_not_addresses(self):
         self.assertEqual(guard.check_file("a.sh", b"systemctl mask getty@tty1.service\n"), [])
         hidden = b"me" + b"@" + b"tty1.service.mail.test"
         self.assertFinds("email address", "a.sh", hidden)
+        self.assertFinds("email address", "a.sh", b"me" + b"@" + b"10x.com")
 
     def test_programs_archives_and_fonts_under_any_name(self):
-        self.assertFinds("Windows program", "notes.txt", b"MZ\x90\0")
-        self.assertFinds("Linux program", "notes.txt", b"\x7fELF\2")
-        self.assertFinds("archive", "notes.txt", b"PK\3\4")
-        self.assertFinds("font", "notes.txt", b"\0\1\0\0\0")
+        for kind, starts in FILES.items():
+            for start in starts:
+                self.assertFinds("is a", "notes.txt", start)
+                self.assertFinds(kind, "notes.txt", start)
         self.assertFinds("not allowed", "x.DLL", b"")
+        for ending in ("exe", "msi", "pdb", "ttf", "woff2", "cur", "ani", "zip", "tar", "deb", "rpm", "iso", "vdi", "vmdk", "qcow2"):
+            self.assertFinds("not allowed", "x." + ending, b"")
 
     def test_microsoft_binary_in_both_encodings(self):
         for encoding in ("ascii", "utf-16-le"):
@@ -88,9 +153,11 @@ class CheckFile(unittest.TestCase):
         self.assertFinds("2 MB", "big.txt", b"a" * (guard.MAX_BYTES + 1))
 
     def test_one_very_long_line_is_fast(self):
-        for letter in (b"a", b" ", b"-", b":"):
+        repeated = (PASS + "=1", PASS + "='a", "server=a;", "ey" + "J", "ey" + "Ja1a1a1a1a.", "://a:b", "a@a.", "<" + PASS + ">a",
+                    "--" + PASS + " ", "/home/", "\x1b[1")
+        for letter in (b"a", b" ", b"-", b":", *(text.encode() for text in repeated)):
             started = time.time()
-            guard.check_file("long.txt", letter * (guard.MAX_BYTES - 9) + b"@")
+            guard.check_file("long.txt", letter * ((guard.MAX_BYTES - 9) // len(letter)) + b"@")
             self.assertLess(time.time() - started, 10, letter)
 
 
@@ -124,18 +191,20 @@ class Repository(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-q", "--allow-empty", "-m", message, **variables)
 
-    def guard(self, push=None, name="refs/heads/x"):
+    def guard(self, push=None, name="refs/heads/x", on_github=None):
         """Checks the branch, or what a push of the given commit or tag would publish."""
         command = [sys.executable, guard.__file__, "--repo", str(self.repo)]
+        if on_github is not None:
+            command += ["--name", on_github]
         if push is not None:
             command.append("--push")
             push = "%s %s %s %s\n" % (name, self.git("rev-parse", push).strip(), name, "0" * 40)
         done = subprocess.run(command, input=(push or "").encode(), env=self.environment, stdout=subprocess.PIPE)
         return done.returncode, done.stdout.decode().replace("\r\n", "\n")
 
-    def assertBlocked(self, reason, push="HEAD"):
+    def assertBlocked(self, reason, push="HEAD", name="refs/heads/x"):
         for how in (None, push):
-            code, output = self.guard(how)
+            code, output = self.guard(how, name)
             self.assertEqual(code, 1, output)
             self.assertIn(reason, output)
 
@@ -176,6 +245,9 @@ class Repository(unittest.TestCase):
         self.assertBlocked("uses a personal email address")
         self.commit("fine", "a.txt", "z", GIT_AUTHOR_NAME=ADDRESS)
         self.assertBlocked("author or committer name, line 1: contains an email address")
+        self.commit("fine", "a.txt", "w", GIT_AUTHOR_EMAIL=ADDRESS)
+        commit = self.git("rev-parse", "HEAD").strip()[:9]
+        self.assertBlocked("commit %s: author or committer uses a personal" % commit)
 
     def test_first_commit(self):
         self.git("checkout", "-q", "--orphan", "new")
@@ -191,15 +263,87 @@ class Repository(unittest.TestCase):
 
     def test_tags(self):
         self.git("tag", "-a", "v1", "-m", "first", GIT_COMMITTER_EMAIL=ADDRESS)
-        self.assertBlocked("tag, line 4: contains an email address", push="v1")
+        self.assertBlocked("tag v1, line 4: contains an email address", push="v1", name="refs/tags/v1")
         self.git("tag", "-a", "v2", "-m", "second", "v1")
         self.assertIn("contains an email address", self.guard("v2")[1])
         (self.repo / "b.txt").write_text(TOKEN, encoding="utf-8")
         self.git("tag", "file", self.git("hash-object", "-w", "b.txt").strip())
-        self.assertIn("tag, line 1: looks like a GitHub token", self.guard("file")[1])
+        self.assertIn("tag file, line 1: looks like a GitHub token", self.guard("file", "refs/tags/file")[1])
+        self.git("tag", "-a", "v3", "-m", "third", GIT_COMMITTER_EMAIL="me@pc")
+        self.assertIn("personal email address", self.guard("v3", "refs/tags/v3")[1])
+        self.git("tag", "folder", "HEAD^{tree}")
+        self.assertIn("tag folder: points at a folder", self.guard("folder", "refs/tags/folder")[1])
 
     def test_branch_name(self):
-        self.assertIn("branch or tag name", self.guard("HEAD", "refs/heads/" + ADDRESS)[1])
+        for name in ("refs/heads/" + ADDRESS, "refs/tags/" + ADDRESS):
+            for code, output in (self.guard("HEAD", name), self.guard(on_github=name)):
+                self.assertEqual(code, 1)
+                self.assertIn("branch or tag name", output)
+                self.assertIn(self.git("rev-parse", "HEAD").strip()[:9], output)
+                self.assertNotIn(ADDRESS, output)
+        self.assertEqual(self.guard(on_github="refs/heads/main")[0], 0)
+
+    def test_c4_to_c6_every_form_is_found_and_never_shown(self):
+        lines = [line for forms in KEYS.values() for line in forms] + PASSWORDS + FOLDERS + [ADDRESS]
+        self.commit("text", "a.txt", "\n".join(lines))
+        (self.repo / "wide.txt").write_bytes("\n".join(lines).encode("utf-16"))
+        files = [start for starts in FILES.values() for start in starts]
+        for number, start in enumerate(files):
+            (self.repo / ("harmless-%d.txt" % number)).write_bytes(start)
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "files")
+        self.git("rm", "-q", "-r", ".")
+        self.commit("clean", "b.txt", "fine")
+        for how in (None, "HEAD"):
+            code, output = self.guard(how)
+            self.assertEqual(code, 1)
+            for name in ("a.txt", "wide.txt"):
+                for number in range(1, len(lines) + 1):
+                    self.assertIn("%s: line %d: " % (name, number), output, lines[number - 1])
+            for number in range(len(files)):
+                self.assertIn("harmless-%d.txt: is a" % number, output, files[number][:20])
+            for secret in (TOKEN, WORD, A1, "correct", "hunter2", "janedoe", ADDRESS):
+                self.assertNotIn(secret, output)
+
+    def test_a_secret_in_a_file_name_is_not_shown(self):
+        self.commit("oops", TOKEN + ".txt", TOKEN + "\nx")
+        self.commit("more", "b.txt", "fine")
+        for how in (None, "HEAD"):
+            code, output = self.guard(how)
+            self.assertEqual(code, 1)
+            self.assertNotIn(TOKEN, output)
+            self.assertIn("file name, line 1: looks like a GitHub token", output)
+            self.assertIn("commit %s, " % self.git("rev-parse", "HEAD~").strip()[:9], output)
+            self.assertIn("object " + self.git("rev-parse", "HEAD:%s.txt" % TOKEN).strip()[:9], output)
+
+    def test_a_finding_names_the_commit_it_came_in_with(self):
+        self.commit("oops", "a.txt", TOKEN)
+        commit = self.git("rev-parse", "HEAD").strip()[:9]
+        self.commit("clean", "a.txt", "fine")
+        self.assertBlocked("commit %s, a.txt: line 1: looks like a GitHub token" % commit)
+        (self.repo / "b.txt").write_text(TOKEN, encoding="utf-8")
+        self.git("add", "-A")
+        self.assertIn("staged, b.txt: line 1", self.guard()[1])
+
+    def test_a_replaced_commit_does_not_hide_the_real_one(self):
+        clean = self.git("rev-parse", "HEAD").strip()
+        self.commit("oops", "a.txt", TOKEN)
+        self.git("replace", "HEAD", clean)
+        self.assertIn("GitHub token", self.guard("HEAD")[1])
+
+    def test_deleted_files_and_submodules_pass(self):
+        self.git("rm", "-q", "a.txt")
+        self.git("update-index", "--add", "--cacheinfo", "160000," + "1" * 40 + ",module")
+        self.git("commit", "-q", "-m", "module")
+        self.assertEqual((self.guard()[0], self.guard("HEAD")[0]), (0, 0))
+
+    def test_repository_without_commits(self):
+        self.git("init", "-q", "new")
+        self.repo = self.repo / "new"
+        self.assertEqual(self.guard()[0], 0)
+        (self.repo / "a.txt").write_text(TOKEN, encoding="utf-8")
+        self.git("add", "-A")
+        self.assertEqual(self.guard()[0], 1)
 
     def test_accepted_finding(self):
         self.commit("oops", "a.txt", "fine\n" + TOKEN)
@@ -207,7 +351,26 @@ class Repository(unittest.TestCase):
         self.commit("move it", "a.txt", "more\nlines\n" + TOKEN)
         for reason, blocked in (("", 1), (" ", 1), ("A sample from the manual", 0)):
             (self.repo / "guard-accepted.json").write_text(json.dumps({code: reason}), encoding="utf-8")
+            self.assertEqual((self.guard()[0], self.guard("HEAD")[0]), (1, 1), "not committed")
+            self.git("add", "-A")
+            self.git("commit", "-q", "-m", "accept")
             self.assertEqual((self.guard()[0], self.guard("HEAD")[0]), (blocked, blocked), reason)
+        for encoding in ("utf-8-sig", "utf-16"):  # as PowerShell writes it
+            (self.repo / "guard-accepted.json").write_text(json.dumps({code: "A sample"}), encoding=encoding)
+            self.git("commit", "-q", "-am", "accept")
+            self.assertEqual((self.guard()[0], self.guard("HEAD")[0]), (0, 0), encoding)
+        for damaged in ("{", "[]", '{"%s": 5}' % code):
+            self.commit("damage it", "guard-accepted.json", damaged)
+            code_, output = self.guard("HEAD")
+            self.assertEqual(code_, 1)
+            self.assertIn("guard-accepted.json", output)
+            self.assertIn("cannot be read", output)
+
+    def test_accepted_branch_name(self):
+        name = "refs/heads/" + ADDRESS
+        code = self.guard("HEAD", name)[1].split("[")[1][:12]
+        self.commit("accept", "guard-accepted.json", json.dumps({code: "A sample"}))
+        self.assertEqual((self.guard("HEAD", name)[0], self.guard(on_github=name)[0]), (0, 0))
 
     def test_hook_stops_a_real_push(self):
         hooks = pathlib.Path(guard.__file__).resolve().parent.parent / ".githooks"
@@ -236,6 +399,20 @@ class Repository(unittest.TestCase):
                               input=b"(delete) %s refs/heads/x %s\n" % (b"0" * 40, b"1" * 40), env=self.environment,
                               stdout=subprocess.PIPE)
         self.assertEqual(done.returncode, 0)
+
+
+class Workflows(unittest.TestCase):
+    """C9. The way GitHub starts the check."""
+
+    def test_nothing_can_keep_the_check_from_running(self):
+        folder = pathlib.Path(guard.__file__).resolve().parent.parent / ".github" / "workflows"
+        for name in ("tests.yml", "guard.yml"):
+            jobs = re.split(r"(?m)^  (?=\w+:$)", (folder / name).read_text(encoding="utf-8").partition("\njobs:\n")[2])
+            job, = [job for job in jobs if job.startswith("guard:")]
+            self.assertNotIn("needs:", job, name)
+            self.assertIn("NAME: ${{ github.head_ref || github.ref }}", job, name)
+            self.assertEqual(len(re.findall(r"(?:- |  )run:", job)), 1, name)
+            self.assertRegex(job, r'guard\.py .*--name "\$NAME"', name)
 
 
 if __name__ == "__main__":
