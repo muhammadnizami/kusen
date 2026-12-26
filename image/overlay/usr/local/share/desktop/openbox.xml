@@ -39,8 +39,6 @@
       <!-- Not skip_taskbar: then the desktop would never get the keyboard. -->
       <decor>no</decor><layer>below</layer><focus>yes</focus>
     </application>
-    <!-- The question whether to end a program that hangs. -->
-    <application class="Openbox*"><focus>yes</focus><layer>above</layer></application>
     <application class="desktop.exe" title="strip">
       <decor>no</decor><layer>above</layer><focus>no</focus><skip_taskbar>yes</skip_taskbar><skip_pager>yes</skip_pager>
     </application>

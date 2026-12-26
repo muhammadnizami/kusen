@@ -82,11 +82,12 @@ fn start_program(path: &Path, options: &str, folder: Option<&Path>) -> Result<Ha
 }
 
 /// Shows a minimised window whose program does not answer. Only the window manager can do that.
-/// On Windows itself this does nothing.
+/// It also gets the keyboard, which it cannot take by itself. Otherwise the question whether to
+/// end the program would not get it either. On Windows itself this does nothing.
 pub fn activate_hanging(window: Handle) {
     let number = unsafe { GetPropW(window, wide("__wine_x11_whole_window").as_ptr()) } as usize;
     if number != 0 {
-        if let Ok(process) = start_program(Path::new(r"Z:\usr\bin\xdotool"), &format!("windowactivate {number}"), None) {
+        if let Ok(process) = start_program(Path::new(r"Z:\usr\bin\xdotool"), &format!("windowactivate {number} sleep 0.3 windowfocus {number}"), None) {
             unsafe { CloseHandle(process) };
         }
     }
