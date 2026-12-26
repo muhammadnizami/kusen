@@ -34,7 +34,6 @@ jobs:
 
   windows:
     name: Record what Windows does
-    needs: tools
     runs-on: windows-2025
     timeout-minutes: 10
     defaults:

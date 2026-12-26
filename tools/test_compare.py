@@ -12,7 +12,7 @@ import compare
 
 EXPLAINED = {"a.one": "First thing", "a.two": "Use / instead of \\, and *more*"}
 RESULTS = {"a.one": "ok", "a.two": "error 2"}
-KNOWN = {"a.two": {"windows": "error 2", "ours": "error 3", "reason": "Not built yet."}}
+KNOWN = {"a.two": {"windows": "error 2", "ours": "error 3", "reason": "Not built yet. [1](https://x.test/issues/1)"}}
 WINDOWS = "# system = Windows 11\n# version = 10\n# probe = 1\na.one = ok\na.two = error 2\n# finished\n"
 OURS = compare.NAME + " test image"
 GOOD = WINDOWS.replace("Windows 11", OURS + "\n# kernel = K\n# wine = W\n# network = none")
@@ -50,7 +50,7 @@ class Judge(unittest.TestCase):
                    ours={**RESULTS, "a.two": "error 3"}, known=KNOWN)
 
     def test_c4_known_difference_without_a_reason_fails(self):
-        for entry in ({**KNOWN["a.two"], "reason": " "}, {"windows": "error 2", "ours": "error 3"}):
+        for entry in ({**KNOWN["a.two"], "reason": " "}, {**KNOWN["a.two"], "reason": "No link."}, {"windows": "error 2", "ours": "error 3"}):
             self.check(compare.NO_REASON, False, ours={**RESULTS, "a.two": "error 3"}, known={"a.two": entry})
 
     def test_known_difference_that_is_missing_fails(self):
@@ -59,6 +59,7 @@ class Judge(unittest.TestCase):
     def test_c5_unexplained_case_fails(self):
         self.check(compare.UNEXPLAINED, False, explained={"a.one": "First thing"})
         self.check(compare.UNEXPLAINED, False, explained={**EXPLAINED, "a.two": " "})
+        self.check(compare.UNEXPLAINED, False, explained={**EXPLAINED, "a.two": "Too short"})
 
 
 class CommandLine(unittest.TestCase):
@@ -210,7 +211,7 @@ class CommandLine(unittest.TestCase):
         self.assertFalse(self.report.exists())
 
     def test_answers_the_console_cannot_print(self):
-        known = {"a.two": {"windows": "\u0131", "ours": "\u01c4", "reason": "Letters."}}
+        known = {"a.two": {"windows": "\u0131", "ours": "\u01c4", "reason": "Letters. /issues/1"}}
         code, report, printed = self.compare(WINDOWS.replace("error 2", "\u0131"), GOOD.replace("error 2", "\u01c4"), known)
         self.assertEqual(code, 0, printed)
         self.assertIn("`\u0131`", report)
@@ -230,6 +231,7 @@ class CaseList(unittest.TestCase):
     def test_c9_the_run_checks_that_the_probe_does_not_judge(self):
         # Only a real run shows what the probe writes, so the check itself is in the workflow.
         workflow = (compare.ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+        self.assertNotIn("needs: tools", workflow)  # R9: the comparison also runs when these tests fail
         self.assertIn("grep -iwE 'pass|passed|fail|failed' out/results.txt", workflow)
 
     def test_known_differences_are_complete(self):

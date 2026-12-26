@@ -18,12 +18,13 @@ DIFFERENT = "DIFFERENT"
 KNOWN = "known difference"
 FIXED = "NOW MATCHES, remove it from the known differences"
 CHANGED = "CHANGED, these are not the answers listed in the known differences"
-NO_REASON = "NO REASON in the known differences"
+NO_REASON = "NO REASON WITH A LINK in the known differences"
 NO_OURS = "MISSING on " + NAME
 NO_WINDOWS = "MISSING on Windows"
-UNEXPLAINED = "NO EXPLANATION in cases.json"
+UNEXPLAINED = "NO EXPLANATION, or a very short one, in cases.json"
 NOT_RUN = "NOT RUN on either system"
 PASSING = (SAME, KNOWN)
+SHORTEST_EXPLANATION = 10
 
 LABELS = {
     "system": "System", "version": "Windows version that programs see",
@@ -67,7 +68,7 @@ def judge(windows, ours, explained, known):
     """Gives every case exactly one result."""
     verdicts = {}
     for case in dict.fromkeys([*explained, *windows, *ours, *known]):
-        if not explained.get(case, "").strip():
+        if len(explained.get(case, "").strip()) < SHORTEST_EXPLANATION:
             verdicts[case] = UNEXPLAINED
         elif case not in windows and case not in ours:
             verdicts[case] = NOT_RUN
@@ -82,7 +83,7 @@ def judge(windows, ours, explained, known):
         else:
             answers = known[case].get("windows"), known[case].get("ours")
             reason = known[case].get("reason", "").strip()
-            verdicts[case] = CHANGED if answers != (windows[case], ours[case]) else KNOWN if reason else NO_REASON
+            verdicts[case] = CHANGED if answers != (windows[case], ours[case]) else KNOWN if "/issues/" in reason else NO_REASON
     return verdicts
 
 

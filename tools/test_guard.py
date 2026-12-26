@@ -19,32 +19,39 @@ WORD = "hunter2" + "hunter2"
 PICTURE = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\1\2\xff\n"
 # FSD 003, "What it stops": one line for each form. The first word is what the message has to say.
 KEYS = {
-    "private key": ["-----BEGIN RSA " + "PRIVATE KEY-----", "PuTTY-User-" + "Key-File-3: ssh-rsa"],
+    "private key": ["-----BEGIN RSA " + "PRIVATE KEY-----", "PuTTY-User-" + "Key-File-3: ssh-rsa",
+                    "---- BEGIN SSH2 ENCRYPTED " + "PRIVATE KEY ----"],
     "GitHub token": [TOKEN, "github" + "_pat_" + A1],
     "GitLab or npm token": ["glp" + "at-" + A1, "np" + "m_" + A1[:36]],
     "Anthropic or OpenAI key": ["sk-" + "ant-" + A1],
     "AWS key": ["AK" + "IA" + "ABCDEFGH12345678", "AS" + "IA" + "ABCDEFGH12345678"],
     "Slack token": ["xo" + "xb-" + A1, "xa" + "pp-" + A1],
-    "Google key": ["AI" + "za" + A1[:35]],
-    "Stripe key": ["sk" + "_live_" + A1, "rk" + "_live_" + A1],
+    "Google key": ["AI" + "za" + A1[:35], "GOC" + "SPX-" + A1[:28]],
+    "Stripe key": ["sk" + "_live_" + A1, "rk" + "_live_" + A1, "sk" + "_test_" + A1, "wh" + "sec_" + A1],
     "session token": ["ey" + "J" + A1 + ".ey" + "J" + A1 + ".x"],
-    "authorization header": ["Author" + "ization: Bearer " + A1, "-H 'author" + "ization: Basic " + A1 + "'"],
+    "authorization header": ["Author" + "ization: Bearer " + A1, "-H 'author" + "ization: Basic " + A1 + "'",
+                             "Author" + "ization: token " + A1, "headers['Author" + "ization'] = 'Bearer " + A1 + "'"],
 }
 PASSWORDS = [form.replace("PW", PASS).replace("VALUE", WORD) for form in (
     "PW = 'correct-horse-battery'", '"PW": "correct-horse"', "'PW' => 'correct-horse'", 'PW := "correct-horse"',
     "PW = 'costs$5%more'", "client_" + "secret = \"correct-horse\"", "pass" + "phrase = 'correct-horse'",
     "PW: VALUE", "export DB_PW=VALUE", "PW = VALUE; more", "PW = VALUE  # note", '"PW": VALUE', "# PW = VALUE",
-    "// PW = VALUE", "<PW>correct-horse</PW>", "Server=db;User Id=me;PW=correct;", "PW=correct;Server=db",
+    "// PW = VALUE", "/* PW = VALUE */", "<!-- PW: VALUE -->", "x = 1  # PW: VALUE", "export PW=VALUE && run",
+    "SECRET" + "_KEY = 'correct-horse'", "tool --PW 'VALUE'", "<db_PW>correct-horse</db_PW>", "<PW type='x'>correct-horse</PW>",
+    "<add key='PW' value='correct-horse'/>", "to" + "ken = VALUE", "api_" + "key: VALUE", "api" + "key = VALUE", "access-" + "key = VALUE",
+    "pass" + "wd = VALUE", "pw" + "d = VALUE", "<PW>correct-horse</PW>", "Server=db;User Id=me;PW=correct;", "PW=correct;Server=db",
     "host=db user=me PW=correct dbname=x", "tool --PW VALUE --more", "tool --PW=VALUE more",
     "db://" + "me:hunter2" + "@localhost/x", "redis://" + ":hunter2" + "@localhost/0")]
 FOLDERS = [form.replace("NAME", "janedoe") for form in (
     "C:\\Users\\NAME\\x", "C:\\\\Users\\\\NAME", "/c/Users/NAME/x", "in /home/NAME/x", "C:\\users\\NAME", "C:\\USERS\\NAME",
     "\\Users\\NAME\\x", "/Users/NAME/x", "file:///home/NAME/x", "-I/home/NAME/include", "[/home/NAME]",
-    "\\\\wsl$\\Ubuntu\\home\\NAME", "C:\\Documents and Settings\\NAME")]
+    "\\\\wsl$\\Ubuntu\\home\\NAME", "C:\\Documents and Settings\\NAME", "\\\\server\\Users\\NAME",
+    "E:\\backup\\Users\\NAME")]
 # FSD 003, "What it stops": how each kind of file begins.
 FILES = {
     "Windows program": [b"MZ\x90\0"], "Linux program": [b"\x7fELF\2"],
     "installer or an old Office file": [b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1\0"],
+    "cursor": [b"\0\0\2\0\1\0", b"RIFF\1\2\0\0ACONLIST"],
     "debug file": [b"Microsoft C/C++ MSF 7.00\r\n\x1aDS\0"],
     "font": [b"\0\1\0\0\0", b"OTTO\0", b"ttcf\0", b"wOFF\0", b"wOF2\0"],
     "archive": [b"PK\3\4", b"7z\xbc\xaf\x27\x1c\0", b"Rar!\x1a\7", b"\x1f\x8b\x08\0", b"\xfd7zXZ\0", b"BZh9\1",
@@ -66,7 +73,9 @@ class CheckFile(unittest.TestCase):
             "Contact noreply@github.com or someone@example.com",
             PASS + " = read_from_user()", PASS + ": ${{ secrets.KEY }}", PASS + " = previous_value",
             "tokens = 12345678", "the token: a word", "/home/user/.wine and C:\\Users\\Public",
-            "publicKeyToken='6595b64144ccf1df'", "git@github.com:someone/kusen.git", "icon@2x.png",
+            "publicKeyToken='6595b64144ccf1df'", "git@github.com:someone/kusen.git", "icon@2x.png", "logo@dark.png icon@2x.ico",
+            "getty@tty1.slice a@b.path a@b.automount a@b.socket a@b.timer a@b.target a@b.mount git@gitlab.com:x",
+            "connect(host=host, user=user, %s=%s)" % (PASS, PASS), "host=localhost %s=None" % PASS, "sk-" + "spinner-circle-fade-dot",
             "No-Reply@service.test and donotreply@service.test", "C:\\Users\\...\\x and C:\\Users\\<name>",
             "https://github.com/users/someone/projects/2 and https://site.test/home/page",
             "tool --" + PASS + " \"$SECRET_1\" --token ${{ secrets.X1 }}", "--" + "token-count 12345678",
@@ -90,14 +99,18 @@ class CheckFile(unittest.TestCase):
                 self.assertFinds("looks like a " + PASS, "k", text.encode())
 
     def test_files_that_are_not_text_are_searched_too(self):
-        for line in PASSWORDS + FOLDERS + [ADDRESS]:
-            self.assertEqual(len(guard.check_file("a.png", PICTURE + line.encode() + b"\1\2")), 1, line)
+        for line in [line for forms in KEYS.values() for line in forms] + PASSWORDS + FOLDERS + [ADDRESS]:
+            for before, after in ((b"", b"\1\2"), (b"key\0", b"\0"), (b"\xff\xfe", b"\xff\x9c")):
+                self.assertEqual(len(guard.check_file("a.png", PICTURE + before + line.encode() + after)), 1, (before, line))
             self.assertEqual(len(guard.check_file("a.log", b"one\x0f\n" + line.encode())), 1, line)
 
     def test_colours_and_marks_do_not_hide_anything(self):
         split = "\x1b[1;31m" + TOKEN[:9] + "\x1b[m" + TOKEN[9:]
         self.assertFinds("line 2: looks like a GitHub token", "a.log", ("x\n" + split).encode())
-        self.assertFinds("GitHub token", "a.log", ("\x1b[38:5:1m" + TOKEN).encode())
+        for colour in ("\x1b[38:5:1m", "\x1b(B\x1b[m", "\x1b]0;title\x07", "\x1b]8;;https://x.test\x1b\\"):
+            for text in (colour + TOKEN, TOKEN[:9] + colour + TOKEN[9:]):
+                self.assertFinds("GitHub token", "a.log", text.encode())
+        self.assertFinds("GitHub token", "a.log", ("\x1b]8;;https://x.test/" + TOKEN + "\x1b\\link").encode())
         self.assertFinds("looks like a " + PASS, "a.txt", b"\xef\xbb\xbf" + (PASS + ": " + WORD).encode())
         self.assertFinds("user folder", "a.txt", b"\xef\xbb\xbf/home/janedoe/x")
         self.assertFinds("GitHub token", "a.txt", "wide\n".encode("utf-16") + TOKEN.encode())
@@ -217,6 +230,8 @@ class Repository(unittest.TestCase):
         self.commit("oops", "a.txt", TOKEN)
         self.commit("clean", "a.txt", "fine")
         self.assertBlocked("a.txt: line 1: looks like a GitHub token")
+        self.commit("large", "b.txt", "a\n" * (guard.MAX_BYTES // 2 + 1) + TOKEN)
+        self.assertBlocked("b.txt: line %d: looks like a GitHub token" % (guard.MAX_BYTES // 2 + 2))
 
     def test_secret_that_was_cleaned_on_disk_only(self):
         self.commit("oops", "a.txt", TOKEN)
@@ -241,6 +256,8 @@ class Repository(unittest.TestCase):
     def test_commit_message_and_addresses(self):
         self.commit("thanks to " + ADDRESS, "a.txt", "x")
         self.assertBlocked("message, line 1: contains an email address")
+        for how in (None, "HEAD"):
+            self.assertNotIn(ADDRESS, self.guard(how)[1])
         self.commit("fine", "a.txt", "y", GIT_COMMITTER_EMAIL=ADDRESS)
         self.assertBlocked("uses a personal email address")
         self.commit("fine", "a.txt", "z", GIT_AUTHOR_NAME=ADDRESS)
@@ -248,6 +265,19 @@ class Repository(unittest.TestCase):
         self.commit("fine", "a.txt", "w", GIT_AUTHOR_EMAIL=ADDRESS)
         commit = self.git("rev-parse", "HEAD").strip()[:9]
         self.assertBlocked("commit %s: author or committer uses a personal" % commit)
+        for how in (None, "HEAD"):
+            self.assertNotIn(ADDRESS, self.guard(how)[1])
+
+    def test_tag_inside_a_merge(self):
+        # Merging a signed tag copies the whole tag into the commit.
+        head = self.git("rev-parse", "HEAD").strip()
+        tag = "object %s\ntype commit\ntag v1\ntagger T <%s> 1 +0000\n\nfirst" % (head, ADDRESS)
+        person = "T <noreply@github.com> 1 +0000"
+        text = "tree %s\nparent %s\nparent %s\nauthor %s\ncommitter %s\nmergetag %s\n\nmerge\n" % (
+            self.git("rev-parse", "HEAD^{tree}").strip(), head, head, person, person, tag.replace("\n", "\n "))
+        (self.folder / "merge").write_bytes(text.encode())
+        self.git("reset", "-q", "--hard", self.git("hash-object", "-t", "commit", "-w", "../merge").strip())
+        self.assertBlocked("merged tag, line")
 
     def test_first_commit(self):
         self.git("checkout", "-q", "--orphan", "new")
@@ -282,6 +312,12 @@ class Repository(unittest.TestCase):
                 self.assertIn(self.git("rev-parse", "HEAD").strip()[:9], output)
                 self.assertNotIn(ADDRESS, output)
         self.assertEqual(self.guard(on_github="refs/heads/main")[0], 0)
+        self.git("tag", ADDRESS)
+        self.assertIn("branch or tag name", self.guard()[1])
+        self.git("tag", "-d", ADDRESS)
+        self.assertEqual(self.guard()[0], 0)
+        self.git("checkout", "-q", "-b", ADDRESS)
+        self.assertIn("branch or tag name", self.guard()[1])
 
     def test_c4_to_c6_every_form_is_found_and_never_shown(self):
         lines = [line for forms in KEYS.values() for line in forms] + PASSWORDS + FOLDERS + [ADDRESS]
@@ -337,6 +373,13 @@ class Repository(unittest.TestCase):
         self.git("commit", "-q", "-m", "module")
         self.assertEqual((self.guard()[0], self.guard("HEAD")[0]), (0, 0))
 
+    def test_new_branch_without_commits(self):
+        self.git("checkout", "-q", "--orphan", "new")
+        self.assertEqual(self.guard()[0], 0)
+        (self.repo / "a.txt").write_text(TOKEN, encoding="utf-8")
+        self.git("add", "-A")
+        self.assertIn("staged, a.txt: line 1", self.guard()[1])
+
     def test_repository_without_commits(self):
         self.git("init", "-q", "new")
         self.repo = self.repo / "new"
@@ -365,6 +408,7 @@ class Repository(unittest.TestCase):
             self.assertEqual(code_, 1)
             self.assertIn("guard-accepted.json", output)
             self.assertIn("cannot be read", output)
+            self.assertIn("commit " + self.git("rev-parse", "HEAD").strip()[:9], output)
 
     def test_accepted_branch_name(self):
         name = "refs/heads/" + ADDRESS
