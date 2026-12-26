@@ -36,6 +36,10 @@ PASSWORDS = [form.replace("PW", PASS).replace("VALUE", WORD) for form in (
     "PW = 'correct-horse-battery'", '"PW": "correct-horse"', "'PW' => 'correct-horse'", 'PW := "correct-horse"',
     "PW = 'costs$5%more'", "client_" + "secret = \"correct-horse\"", "pass" + "phrase = 'correct-horse'",
     "PW: VALUE", "export DB_PW=VALUE", "PW = VALUE; more", "PW = VALUE  # note", '"PW": VALUE', "# PW = VALUE",
+    'const PW: &str = "correct-horse"', 'PW: str = "correct-horse"', "const PW: string = 'correct-horse'",
+    'char PW[] = "correct-horse"', 'PW = b"correct-horse"', 'PW = L"correct-horse"', 'PW = String::from("correct-horse")',
+    'os.environ["PW"] = "correct-horse"', '\\"PW\\": \\"correct-horse\\"', "PW=VALUE ./run.sh", "docker run -e DB_PW=VALUE image",
+    "**PW:** VALUE", "**PW**: `VALUE`", "| PW | VALUE |", "| PW | `VALUE` |", "The PW: `VALUE`",
     "// PW = VALUE", "/* PW = VALUE */", "<!-- PW: VALUE -->", "x = 1  # PW: VALUE", "export PW=VALUE && run",
     "SECRET" + "_KEY = 'correct-horse'", "tool --PW 'VALUE'", "<db_PW>correct-horse</db_PW>", "<PW type='x'>correct-horse</PW>",
     "<add key='PW' value='correct-horse'/>", "to" + "ken = VALUE", "api_" + "key: VALUE", "api" + "key = VALUE", "access-" + "key = VALUE",
@@ -78,6 +82,7 @@ class CheckFile(unittest.TestCase):
             "connect(host=host, user=user, %s=%s)" % (PASS, PASS), "host=localhost %s=None" % PASS, "sk-" + "spinner-circle-fade-dot",
             "No-Reply@service.test and donotreply@service.test", "C:\\Users\\...\\x and C:\\Users\\<name>",
             "https://github.com/users/someone/projects/2 and https://site.test/home/page",
+            "| " + PASS + " | the word that is typed at the start |", "**" + PASS + ":** ask your admin", "f(" + PASS + "=value2long)",
             "tool --" + PASS + " \"$SECRET_1\" --token ${{ secrets.X1 }}", "--" + "token-count 12345678",
             PASS + " = '%SECRET_1%'", "<" + PASS + "></" + PASS + ">", "Author" + "ization: Bearer $TOKEN",
             "C:\\Users\\All Users", "token = 0x00000008", "api_" + "key = 'YOUR_API_KEY'",
@@ -366,6 +371,25 @@ class Repository(unittest.TestCase):
         self.commit("oops", "a.txt", TOKEN)
         self.git("replace", "HEAD", clean)
         self.assertIn("GitHub token", self.guard("HEAD")[1])
+
+    def test_from_a_folder_inside_the_repository(self):
+        (self.repo / "b.txt").write_text(TOKEN, encoding="utf-8")
+        self.git("add", "-A")
+        top, inside = self.repo, self.repo / "inside"
+        inside.mkdir()
+        self.repo = inside
+        self.assertIn("staged, b.txt: line 1", self.guard()[1])
+        self.repo = top
+
+    def test_control_characters_in_names_are_not_printed(self):
+        name = TOKEN[:9] + "\n" + TOKEN[9:]
+        entry = "100644 blob %s\t%s\0" % (self.git("hash-object", "-w", "a.txt").strip(), name)
+        # Windows cannot have such a file, but its git can publish one.
+        tree = subprocess.run(["git", "mktree", "-z"], input=entry.encode(), cwd=str(self.repo), env=self.environment,
+                              check=True, stdout=subprocess.PIPE).stdout.decode().strip()
+        code, output = self.guard(self.git("commit-tree", "-m", "odd", tree).strip())
+        self.assertEqual(code, 1)
+        self.assertNotIn(TOKEN[9:], output)
 
     def test_deleted_files_and_submodules_pass(self):
         self.git("rm", "-q", "a.txt")

@@ -193,6 +193,24 @@ class CommandLine(unittest.TestCase):
             self.assertFails(WINDOWS, GOOD + line + "\n", "Line 10 from %s is not a result." % compare.NAME)
         self.assertFails(WINDOWS, GOOD + "nonsense\n", "Line 10 from %s is not a result." % compare.NAME)
 
+    def test_empty_or_garbled_answers_fail(self):
+        for value in ("", " ", "?", "\udcff?"):
+            for line, label in (("kernel = K", "Kernel"), ("wine = W", "Wine"), ("version = 10", "Windows version")):
+                self.assertFails(WINDOWS, GOOD.replace(line, line.split("=")[0] + "= " + value), "do not say: " + label)
+        self.assertFails(WINDOWS.replace("error 2", ""), GOOD.replace("error 2", ""), "Line 5 from Windows has no answer.")
+        self.assertFails(WINDOWS.replace("error 2", "x\udcff"), GOOD.replace("error 2", "x\udcff"),
+                         "Line 5 from Windows has damaged characters.")
+
+    def test_lines_after_the_end_fail(self):
+        self.assertFails("# finished\n" + WINDOWS.replace("# finished\n", ""), GOOD, "after the end on Windows")
+
+    def test_empty_entries_in_the_lists_fail_with_a_report(self):
+        for known, explained, reason in (({"a.two": {**KNOWN["a.two"], "reason": None}}, None, compare.NO_REASON),
+                                         ({}, {**EXPLAINED, "a.two": None}, compare.UNEXPLAINED)):
+            code, report, _ = self.compare(WINDOWS, GOOD.replace("error 2", "error 3"), known, explained)
+            self.assertEqual(code, 1)
+            self.assertIn(reason, report)
+
     def test_invisible_characters_count(self):
         for hidden in ("\f", "\r", "\x1c", "\u2028", "\u00a0", " "):
             self.assertFails(WINDOWS, GOOD.replace("error 2", "error 2" + hidden), "1 of 2")

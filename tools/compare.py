@@ -61,14 +61,25 @@ def read_results(path, system):
             problems.append("Line %d from %s repeats `%s`." % (number, system, name))
         else:
             target[name] = value
+        if re.search("[\udc80-\udcff]", line):
+            problems.append("Line %d from %s has damaged characters." % (number, system))
+        elif target is results and not value.strip():
+            problems.append("Line %d from %s has no answer." % (number, system))
+        if target is results and "finished" in details:
+            problems.append("There are lines after the end on %s." % system)
     return details, results, problems
+
+
+def words(entry):
+    """The text of an entry in cases.json or the known differences. It can be missing or null."""
+    return entry.strip() if isinstance(entry, str) else ""
 
 
 def judge(windows, ours, explained, known):
     """Gives every case exactly one result."""
     verdicts = {}
     for case in dict.fromkeys([*explained, *windows, *ours, *known]):
-        if len(explained.get(case, "").strip()) < SHORTEST_EXPLANATION:
+        if len(words(explained.get(case))) < SHORTEST_EXPLANATION:
             verdicts[case] = UNEXPLAINED
         elif case not in windows and case not in ours:
             verdicts[case] = NOT_RUN
@@ -82,7 +93,7 @@ def judge(windows, ours, explained, known):
             verdicts[case] = DIFFERENT
         else:
             answers = known[case].get("windows"), known[case].get("ours")
-            reason = known[case].get("reason", "").strip()
+            reason = words(known[case].get("reason"))
             verdicts[case] = CHANGED if answers != (windows[case], ours[case]) else KNOWN if "/issues/" in reason else NO_REASON
     return verdicts
 
@@ -97,7 +108,7 @@ def find_problems(windows_details, our_details, verdicts):
         # An exit code alone is not enough: Linux keeps only its last byte.
         if "finished" not in details:
             problems.append("The test program did not reach its end on %s." % name)
-        missing = [LABELS[item] for item in (REQUIRED if is_windows else REQUIRED_OURS) if not details.get(item)]
+        missing = [LABELS[item] for item in (REQUIRED if is_windows else REQUIRED_OURS) if not re.search(r"\w", details.get(item, ""))]
         if missing:
             problems.append("The results from %s do not say: %s." % (name, ", ".join(missing)))
     if windows_details.get("probe") != our_details.get("probe"):
@@ -140,7 +151,7 @@ def write_report(windows, ours, details, explained, known, verdicts, problems, s
     header = ("Case", "What was tried", "Windows", NAME, "Result")
 
     def row(case, result):
-        return ["`%s`" % case, plain(explained.get(case, "")), show(windows.get(case)), show(ours.get(case)), result]
+        return ["`%s`" % case, plain(words(explained.get(case))), show(windows.get(case)), show(ours.get(case)), result]
 
     same, listed = (sum(v == kind for v in verdicts.values()) for kind in (SAME, KNOWN))
     different = [case for case, verdict in verdicts.items() if verdict != SAME]
@@ -159,7 +170,7 @@ def write_report(windows, ours, details, explained, known, verdicts, problems, s
     ]
     if different:
         lines += table(header, [
-            row(case, verdicts[case] + (". " + known[case].get("reason", "") if case in known else ""))
+            row(case, verdicts[case] + (". " + words(known[case].get("reason")) if case in known else ""))
             for case in different])
     else:
         lines.append("None.")

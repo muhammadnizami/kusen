@@ -77,6 +77,9 @@ USER_FOLDER = re.compile("|".join(start + FOLDER_NAME for start in (
     r"(?i:documents and settings)", r"(?:(?<![\w.~/-])|(?<=//)|(?<=-[IL]))/home", r"\\\\wsl[^\s\\]{0,20}\\{1,2}[^\s\\]{1,40}\\{1,2}home")))
 SHARED_FOLDERS = {"all", "public", "default", "user", "username", "name", "you", "runner", "runneradmin"}
 PASSWORD = r"(?:password|passwd|passphrase|pwd|secret(?:[_-]?key)?|(?<!publickey)token|api[_-]?key|access[_-]?key)"
+# What can stand between a name and its value in quotes: ["..."], a type, b"...", String::from("...").
+TYPE = r"(?:\\?[\"'])?(?:\]|\[\])?(?:\s*:\s*[&\w][\w\[\]&' ]{0,30})?"
+BEFORE_QUOTE = r"(?:String::from\(|[bBfLrRuU@]{1,2})?\\?"
 IS = r"\s*(?::=|=>|:|=)\s*"
 NOT_A_NAME = r"(?!(?:password|pwd|none|null|true|false)\b)"
 BARE = r"[^\s\"'`#,;()\[\]{}<>$%]"  # what a value without quotes consists of
@@ -93,10 +96,12 @@ SECRETS = {
     "session token": r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.",
     "authorization header": r"(?i)authorization[\"']?\]?\s*[:=]\s*[\"']?(?:bearer|basic|token|apikey)\s+[A-Za-z0-9+/=_.~-]{12,}",
     "password in a web address": r"://[^\s/:@]{0,64}:[^\s/:@$<{]{4,}@",
-    "password in quotes": r"(?i)" + PASSWORD + r"[\"']?" + IS + r"[\"'](?!your[_-]|[$%])[^\"'\s<>{}]{8,}[\"']",
+    "password in quotes": r"(?i)" + PASSWORD + TYPE + IS + BEFORE_QUOTE + r"[\"'](?!your[_-]|[$%])[^\"'\s<>{}]{8,}[\"']",
     # Without quotes it could be a variable, so it must fill the line and contain a digit.
     "password": r"(?i)(?:^[\s\w.:$#/;*\"'<!-]*|(?:#|//|/\*|<!--)\s*)" + PASSWORD + r"[\"']?" + IS
                 + r"(?!0x)(?=\S*\d)" + BARE + r"{8,}\s*(?:[;,&|].*|(?:#|//|\*/|-->).*)?$",
+    "password in front of a command": r"(?i)(?:^|\s)(?:\w{1,40}_)?" + PASSWORD + r"=(?!0x)(?=\S*\d)" + BARE + r"{8,}\s+[^\s#/;&|]",
+    "password in Markdown": r"(?i)" + PASSWORD + r"(?::?\*\*:?\s{1,4}`?|\s?:\s{0,4}`|\**\s{0,40}\|\s{0,40}`?)(?=\S*\d)" + BARE + r"{8,}",
     "password in a tag": r"(?i)<(?:\w{1,40}[_-])?" + PASSWORD + r"(?:\s[^<>]{0,200})?>\s*[^\s<>{}$%]{6,}\s*</"
                          + r"|[\"']" + PASSWORD + r"[\"']\s+value\s*=\s*[\"'](?![$%])[^\"'\s<>{}]{8,}",
     "password in a connection string": r"(?i)" + SERVER + r"[;\s][^\n]{0,200}?\b(?:password|pwd)\s?=\s?" + NOT_A_NAME + BARE + r"{4,}"
@@ -161,7 +166,7 @@ def check_file(name, data):
         texts.insert(0, data.decode("utf-16", "replace"))
     whole = hashlib.sha256(data).hexdigest()
     return ([finding("", problem, whole) for problem in dict.fromkeys(problems)]
-            + ["file name, " + p for p in check_text(name)] + check_text(*texts))
+            + ["file name, " + p for p in check_text(name, without_control(name))] + check_text(*texts))
 
 
 def check_name(name, place):
@@ -169,9 +174,14 @@ def check_name(name, place):
     return ["branch or tag name at %s, %s" % (place, p) for p in check_text(name)]
 
 
+def without_control(name):
+    return re.sub(r"[\x00-\x1f\x7f]", "", name)
+
+
 def show_name(name, instead):
     """Names are shown in every message, so they must not contain a secret themselves."""
-    return instead if check_text(name) else name
+    plain = without_control(name)
+    return instead if check_text(name) or check_text(plain) else plain
 
 
 def check_commits(log):
@@ -195,6 +205,8 @@ ENVIRONMENT = {**os.environ, "GIT_NO_REPLACE_OBJECTS": "1"}
 class Repository:
     def __init__(self, folder):
         self.folder = pathlib.Path(folder)
+        # Inside a folder, git would only list the files below it.
+        self.folder = pathlib.Path(self.git("rev-parse", "--show-toplevel").decode("utf-8", "replace").strip())
 
     def git(self, *args, stdin=None, may_fail=False):
         # Without this, git shows a local replacement of a commit, but publishes the original.

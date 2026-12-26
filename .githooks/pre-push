@@ -1,7 +1,8 @@
 #!/bin/sh
 # Runs the guard on what a push would publish. Enable once per clone:
-#   git config core.hooksPath .githooks              (this repository)
-#   git config core.hooksPath ../kusen/.githooks     (kusen-docs, kusen-skills)
+#   git config core.hooksPath "$(pwd)/.githooks"               (this repository)
+#   git config core.hooksPath "$(cd ../kusen && pwd)/.githooks"  (kusen-docs, kusen-skills)
+# The full path matters: with a short one, git skips the hook without a word in a worktree elsewhere.
 guard="$(dirname "$0")/../tools/guard.py"
 python=python
 if command -v python3 >/dev/null 2>&1 && python3 -c '' 2>/dev/null </dev/null; then python=python3; fi

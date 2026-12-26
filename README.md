@@ -23,7 +23,7 @@ A free operating system that runs Windows programs. It combines the Linux kernel
 After cloning, turn on the safety check once:
 
 ```
-git config core.hooksPath .githooks
+git config core.hooksPath "$(pwd)/.githooks"
 ```
 
 It reads every version of every file in a push and stops the usual kinds of passwords and keys, personal email addresses, names of user folders, Microsoft files, programs, fonts, archives and disk images. [FSD 003](https://github.com/muhammadnizami/kusen-docs/blob/main/fsd/003-safety-check.md) lists them. The same check runs on GitHub. No tool recognises every password, so also look at what you push. If it stops something harmless, add the code it shows to `guard-accepted.json`, with the reason, and commit that file.
