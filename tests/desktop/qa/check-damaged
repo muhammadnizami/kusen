@@ -1,0 +1,9 @@
+#!/bin/bash
+# Puts the damaged files FROM to TO into the Desktop folder one by one: does the desktop survive?
+cd /home/user/Desktop; rm -f ./*
+for f in $(ls /run/job/files/bad | sed -n "$1,$2p"); do
+  before=$(pgrep -f 'desktop[.]exe' | paste -sd,); cp /run/job/files/bad/$f .; sleep 1.6
+  after=$(pgrep -f 'desktop[.]exe' | paste -sd,)
+  [ "$before" = "$after" ] && echo "$f ok" || echo "$f CRASHED $before -> $after"
+  rm -f "$f"; [ "$before" = "$after" ] || sleep 2
+done | sort -k2 | awk '{k=$2; n[k]++; if (k!="ok") print} END {for (k in n) print k, n[k]}'

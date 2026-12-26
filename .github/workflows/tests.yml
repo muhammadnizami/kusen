@@ -73,7 +73,7 @@ jobs:
         run: bash image/build.sh build/image
       - name: Make damaged files
         run: |
-          mkdir -p out/files/e/folder out/files/bad && cp -r out/*.exe out/l tests/desktop/qa/s tests/desktop/qa/one out/files/
+          mkdir -p out/files/e/folder out/files/bad && cp -r out/*.exe out/l tests/desktop/qa/s tests/desktop/qa/one tests/desktop/qa/check-damaged out/files/
           debugfs -R "dump /usr/lib/x86_64-linux-gnu/wine/x86_64-windows/notepad.exe out/files/notepad.exe" build/image/root.img
           : > out/files/e/empty.exe; echo text > out/files/e/letter.txt; echo "echo hello" > out/files/e/setup.bat; head -c 5000 out/window.exe > out/files/e/cut.exe
           python3 tests/desktop/qa/damage.py out/files/notepad.exe out/files/bad

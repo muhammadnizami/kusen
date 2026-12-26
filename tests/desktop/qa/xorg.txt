@@ -1,0 +1,30 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name "^desktop$"
+wait 2
+run cd /home/user/Desktop; rm -rf ./*; cp /run/job/files/window.exe normal.exe; chown user *; ls; true
+wait 2
+double-click 50 52
+wait 2
+run pkill -9 Xorg; true
+wait 5
+run bash /run/job/files/s; true
+wait 25
+run bash /run/job/files/s; true
+wait 30
+run bash /run/job/files/s; true
+picture Y-one-minute
+run ps -eo pid,etimes,args | grep -E "[.]exe|Xorg|openbox" | grep -v grep; journalctl --no-pager -u screen -u window-manager -u desktop | grep -v -E "eft-over|usually" | tail -25; true
+run pkill -9 -f "[w]ineserver"; true
+wait 8
+run bash /run/job/files/s; true
+double-click 50 52
+wait 3
+picture Y-healed-1
+run bash /run/job/files/s; true
+double-click 50 52
+wait 3
+picture Y-healed-2
+run bash /run/job/files/s; true
+double-click 50 52
+wait 3
+picture Y-healed-3
+run bash /run/job/files/s; true

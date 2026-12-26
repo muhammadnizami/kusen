@@ -1,0 +1,40 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name "^desktop$"
+wait 2
+run cd /home/user/Desktop; rm -rf ./*; cp /run/job/files/window.exe normal.exe; chown user *; ls; true
+wait 2
+double-click 50 52
+wait 2
+run export DISPLAY=:0; xdotool search --onlyvisible --name "^Test: normal$" windowmove --sync 400 300; true
+wait 1
+drag 600 284 600 799
+picture G-down-now
+wait 2
+picture G-down
+run bash /run/job/files/s; true
+run export DISPLAY=:0; xdotool search --onlyvisible --name "^Test: normal$" windowmove --sync 400 300; true
+wait 1
+drag 450 284 1279 284
+picture G-right-now
+wait 2
+picture G-right
+run bash /run/job/files/s; true
+run export DISPLAY=:0; xdotool search --onlyvisible --name "^Test: normal$" windowmove --sync 400 300; true
+wait 1
+drag 800 284 0 284
+picture G-left-now
+wait 2
+picture G-left
+run bash /run/job/files/s; true
+run export DISPLAY=:0; xdotool search --onlyvisible --name "^Test: normal$" windowmove --sync 400 300; true
+wait 1
+drag 600 284 600 0
+picture G-up-now
+wait 2
+picture G-up
+run bash /run/job/files/s; true
+run export DISPLAY=:0; xdotool search --onlyvisible --name "^Test: normal$" windowmove --sync 400 300; true
+wait 1
+double-click 600 284
+wait 1
+picture G-maximised
+run bash /run/job/files/s; true

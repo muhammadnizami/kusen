@@ -1,39 +1,24 @@
 until 60 env DISPLAY=:0 xdotool search --onlyvisible --name "^desktop$"
 wait 2
-run bash /run/job/files/one "/run/job/files/window.exe" "normal.exe"; true
+run cd /home/user/Desktop; rm -rf ./*; cp /run/job/files/window.exe normal.exe; chown user *; ls; true
 wait 2
+click 640 400
+wait 1
 keys down
 keys ret
 wait 2
-picture K-first
+picture K2-after-one-click
 run bash /run/job/files/s; true
 keys alt+f4
 wait 2
+run bash /run/job/files/s; true
 keys ret
 wait 2
-picture K-second
+picture K2-again-after-closing
 run bash /run/job/files/s; true
 keys alt+tab
 wait 1
 keys ret
 wait 2
-picture K-alt-tab
+picture K2-back-to-desktop
 run bash /run/job/files/s; true
-keys alt+f4
-wait 1
-keys alt+f4
-wait 1
-keys alt+f4
-wait 1
-keys alt+f4
-wait 1
-picture K-alt-f4
-run bash /run/job/files/s; true
-run export DISPLAY=:0; xdotool mousemove 50 52 click 1; sleep 1; xdotool keydown Return; sleep 3; xdotool keyup Return; pgrep -fc "normal[.]exe"; true
-picture K-held
-run bash /run/job/files/s; true
-run pkill -9 -f "normal[.]exe"; sleep 1; DISPLAY=:0 xdotool mousemove 50 52 click --repeat 10 --delay 40 1; sleep 3; pgrep -fc "normal[.]exe"; true
-picture K-ten-clicks
-run bash /run/job/files/s; true
-run pkill -9 -f "normal[.]exe"; sleep 1; DISPLAY=:0 xdotool mousemove 50 52 click --repeat 3 --delay 40 1; sleep 3; pgrep -fc "normal[.]exe"; true
-run p=$(pgrep -f "normal[.]exe"|tail -1); tr "\0" "\n" < /proc/$p/environ; true

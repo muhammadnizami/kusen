@@ -1,4 +1,4 @@
 #!/bin/bash
 # Leaves only one item in the Desktop folder: one SOURCE NAME
-pkill -9 -f 'Desktop.*[.](exe|EXE)'; pkill -9 -f notepad; pkill -9 -f 'qa.window[.]exe'
+pkill -9 -f 'Desktop.*[.](exe|EXE)'; pkill -9 -f 'system32.notepad'; pkill -9 -f 'qa.window[.]exe'
 cd /home/user/Desktop && rm -rf ./* && cp -r "$1" "$2" && chown -R user . ; ls -la

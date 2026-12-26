@@ -1,0 +1,11 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name "^desktop$"
+wait 2
+run bash /run/job/files/s; cd /home/user/Desktop; cp /run/job/files/bad/* .; chown user *; ls | wc -l; true
+wait 8
+picture D-damaged
+run bash /run/job/files/s; true
+run journalctl --no-pager -u desktop | tail -15; true
+run rm -f /home/user/Desktop/*; cp /run/job/files/window.exe /home/user/Desktop/normal.exe; true
+wait 4
+picture D-after
+run bash /run/job/files/s; true

@@ -1,0 +1,21 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name "^desktop$"
+wait 2
+run cd /home/user/Desktop; rm -rf ./*; cp /run/job/files/qa.exe nocaption.exe; chown user *; ls; true
+wait 2
+double-click 50 52
+wait 1
+picture N-open
+wait 5
+picture N-minimised
+run bash /run/job/files/s; true
+keys alt+tab
+wait 1
+picture N-alt-tab
+run ps -eo args | grep "[n]ocaption"; true
+run cd /home/user/Desktop; rm -rf ./*; cp /run/job/files/qa.exe offhang.exe; chown user *; ls; true
+wait 2
+double-click 50 52
+wait 12
+picture N-offhang
+run bash /run/job/files/s; true
+run ps -eo args | grep "[o]ffhang"; DISPLAY=:0 xdotool search --name "offhang" getwindowgeometry; true
