@@ -1,5 +1,5 @@
 # FSD 002, checks C1 to C5 and C7 to C13, at 1280 x 800. The icons are sorted by name:
-# broken 52, crash 156, forbidden 260, hang 364, normal 468, outside 572 (pixels from the top).
+# broken 52, crash 156, forbidden 260, hang 364, normal 468, outside 572, without-library 676 (pixels from the top).
 
 # C1: nobody touches the machine.
 until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
@@ -16,7 +16,7 @@ run rm /home/user/Desktop/normal.exe
 wait 2
 picture C2-icon-gone
 
-run cd /home/user/Desktop; for n in crash forbidden hang normal outside; do cp /run/job/files/window.exe $n.exe; done; echo "This is a text file" > broken.exe; chown user *; sha256sum * > /run/before; cat /run/before
+run cd /home/user/Desktop; for n in crash forbidden hang normal outside; do cp /run/job/files/window.exe $n.exe; done; echo "This is a text file" > broken.exe; LC_ALL=C sed "s/kernel32\.dll/missing0.dll/Ig" normal.exe > without-library.exe; cmp -s normal.exe without-library.exe && exit 1; chown user *; sha256sum * > /run/before; cat /run/before
 wait 2
 
 # C3: start with the mouse, then move, resize, minimise, restore and close.
@@ -29,27 +29,37 @@ picture C3-open
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' windowmove --sync 300 200
 wait 1
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry
-picture C3-before
+expect Position: 305,230
+expect Geometry: 472x286
 drag 500 187 700 287
 wait 1
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry
+expect Position: 505,330
+expect Geometry: 472x286
 picture C3-moved
 drag 974 450 1074 450
 wait 1
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry
+expect Position: 505,330
+expect Geometry: 572x286
 picture C3-resized
 # A click on the background must not hide the window.
 click 1200 100
 wait 1
 picture C3-behind
 click 1020 287
-wait 2
+until 2 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+until 2 env DISPLAY=:0 xdotool search --onlyvisible --name '^strip$'
+wait 1
 picture C3-minimised
 click 90 784
-wait 2
+until 2 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+until 2 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^strip$'
+wait 1
 picture C3-restored
 click 1062 287
-wait 2
+until 2 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+until 5 ! pgrep -f 'normal[.]exe'
 picture C3-closed
 
 # C4: the keyboard only. The icon that was started last is still selected.
@@ -72,6 +82,14 @@ picture C5-message
 keys ret
 until 5 . /etc/os-release; ! env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
 
+# C5 again: a program that needs a library that is not there.
+double-click 50 676
+until 10 . /etc/os-release; env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
+wait 1
+picture C5-missing-library
+keys ret
+until 5 . /etc/os-release; ! env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
+
 # C10: one program crashes and one hangs. The third one and the desktop go on.
 double-click 50 364
 until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang$'
@@ -86,6 +104,11 @@ expect hang: hangs now
 click 662 87
 wait 12
 picture C10-closing
+click 586 259
+until 10 ! pgrep -f 'hang[.]exe'
+until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang'
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+picture C10-closed
 
 # C13: a program tries to change a file of the system.
 run sha256sum /etc/hostname > /run/hostname
@@ -99,6 +122,8 @@ until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: forbidden$'
 double-click 50 572
 wait 3
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: outside$' getwindowgeometry
+# Inside 1280 x 800, title bar included.
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: outside$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{exit !($4 >= 0 && $6 >= 0 && $4 + $8 <= 1290 && $6 <= 780)}'
 picture C12-outside
 
 # C11: the desktop itself is stopped.
