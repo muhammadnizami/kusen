@@ -1,8 +1,10 @@
 # Debian packages in the test image. The kernel stays exactly as Debian signed it.
 dbus
+fonts-wine
 initramfs-tools
 kmod
 linux-image-amd64
+procps
 systemd
 systemd-sysv
 udev
