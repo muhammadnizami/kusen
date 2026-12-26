@@ -91,6 +91,12 @@ class Operate(unittest.TestCase):
         self.assertEqual(presses, ["true", "fals"] * 5)
         self.assertGreater(operate.DOUBLE_CLICK_PAUSE, 0.01)  # a program must notice each of the two clicks
 
+    def test_measures_count_from_the_start_or_the_last_mark(self):
+        self.assertIsNone(self.operate("wait 1\nmeasure since the start\nmark\nwait 0.3\nmeasure since the mark")[0])
+        first, second = (self.out / "measures.txt").read_text().splitlines()
+        self.assertRegex(first, r"^since the start = [1-9]\d*\.\d seconds$")
+        self.assertRegex(second, r"^since the mark = 0\.[3-6] seconds$")
+
     def test_typed_text_keeps_its_spaces(self):
         seen = self.operate("type  a b")[1]
         self.assertEqual(re.findall(r'"data": "(\w+)"', seen), ["spc", "a", "spc", "b"])
@@ -177,7 +183,7 @@ class Operate(unittest.TestCase):
 
     def test_results_of_an_earlier_run_are_removed(self):
         for steps in ("wait 1", "nonsense"):
-            for name in ("problem.png", "desktop.png", "steps.txt", "console.log"):
+            for name in ("problem.png", "desktop.png", "steps.txt", "console.log", "measures.txt"):
                 (self.out / name).write_text("old")
             self.main(steps)
             self.assertEqual([path.name for path in self.out.iterdir() if path.name not in ("steps", "machine.py")], [])

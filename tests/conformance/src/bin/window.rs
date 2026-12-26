@@ -1,7 +1,8 @@
 //! A window that behaves well, hangs, crashes or draws in 3D, for the desktop
 //! tests (FSD 002, R13 to R15). Written from Microsoft's public documentation.
 //!
-//! Usage: window.exe normal|hang|crash|draw [X Y]
+//! Usage: window.exe normal|hang|crash|draw|outside|forbidden [X Y]
+//! Without options, the name of the file says what to do, so that a double-click can start each kind.
 #![allow(non_snake_case)]
 #![windows_subsystem = "windows"] // no console window in front of it
 
@@ -98,17 +99,20 @@ fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
 }
 
+fn mode() -> String {
+    std::env::args().nth(1).unwrap_or_else(|| {
+        let file = std::env::current_exe().expect("no name");
+        file.file_stem().expect("no name").to_string_lossy().into_owned()
+    })
+}
+
 /// Writes to the file named in TEST_RECORD. The desktop does not pass on what a program prints.
 fn say(line: &str) {
-    let mode = std::env::args().nth(1).unwrap_or_default();
+    let mode = mode();
     let line = format!("{mode}: {line}");
-    match std::env::var_os("TEST_RECORD") {
-        Some(path) => {
-            let mut file = std::fs::OpenOptions::new().create(true).append(true).open(path).expect("cannot open the record");
-            writeln!(file, "{line}").expect("cannot write the record");
-        }
-        None => println!("{line}"),
-    }
+    let path = std::env::var_os("TEST_RECORD").unwrap_or_else(|| r"C:\test-record.txt".into());
+    let mut file = std::fs::OpenOptions::new().create(true).append(true).open(path).expect("cannot open the record");
+    writeln!(file, "{line}").expect("cannot write the record");
 }
 
 /// Answers everything that waits. Returns false when the window has been closed.
@@ -165,8 +169,9 @@ fn draw(window: Handle) {
 
 fn main() {
     let options: Vec<String> = std::env::args().skip(1).collect();
-    let mode = options.first().map_or("normal", String::as_str);
-    let place = |n: usize| options.get(n).map_or(i32::MIN, |text| text.parse().expect("not a number"));
+    let mode = mode();
+    let anywhere = if mode == "outside" { 20000 } else { i32::MIN };
+    let place = |n: usize| options.get(n).map_or(anywhere, |text| text.parse().expect("not a number"));
     let name = wide("TestWindow");
     let window = unsafe {
         let class = WindowClass { procedure, name: name.as_ptr(), background: 6 as Handle, cursor: LoadCursorW(null_mut(), 32512 as *const u16), ..zeroed_class() };
@@ -176,7 +181,7 @@ fn main() {
     };
     assert!(!window.is_null(), "no window");
     say("open");
-    match mode {
+    match mode.as_str() {
         "draw" => draw(window),
         "hang" => {
             answer_for(3);
@@ -184,6 +189,14 @@ fn main() {
             loop {
                 std::thread::sleep(Duration::from_secs(60));
             }
+        }
+        "forbidden" => {
+            // Drive Z: shows the files of Linux.
+            match std::fs::OpenOptions::new().append(true).open(r"Z:\etc\hostname").and_then(|mut file| file.write_all(b"changed")) {
+                Ok(()) => say("changed a system file"),
+                Err(problem) => say(&format!("refused: {:?}", problem.kind())),
+            }
+            while answer_for(60) {}
         }
         "crash" => {
             answer_for(3);

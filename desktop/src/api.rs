@@ -203,6 +203,8 @@ extern "system" {
     pub fn GetSystemMetrics(index: i32) -> i32;
     pub fn GetAsyncKeyState(key: i32) -> i16;
     pub fn PrivateExtractIconsW(file: *const u16, index: i32, width: i32, height: i32, icons: *mut Handle, ids: *mut u32, count: u32, flags: u32) -> u32;
+    pub fn LoadIconW(instance: Handle, name: *const u16) -> Handle;
+    pub fn CopyIcon(icon: Handle) -> Handle;
     pub fn DestroyIcon(icon: Handle) -> i32;
     pub fn DrawIconEx(context: Handle, x: i32, y: i32, icon: Handle, width: i32, height: i32, step: u32, brush: Handle, flags: u32) -> i32;
     pub fn DrawTextW(context: Handle, text: *const u16, length: i32, area: *mut Rect, format: u32) -> i32;

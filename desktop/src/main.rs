@@ -90,6 +90,10 @@ fn load_icon(path: &std::path::Path) -> Handle {
         if PrivateExtractIconsW(file.as_ptr(), 0, ICON, ICON, &mut icon, &mut id, 1, 0) == 1 && !icon.is_null() {
             return icon;
         }
+        if path.extension().is_some_and(|ending| ending.eq_ignore_ascii_case("exe")) {
+            // The usual picture for programs. It is shared, and ours gets destroyed later.
+            return CopyIcon(LoadIconW(null_mut(), 32512 as *const u16));
+        }
         let mut info: FileInfo = zeroed();
         SHGetFileInfoW(file.as_ptr(), 0, &mut info, size_of::<FileInfo>() as u32, SHGFI_ICON);
         info.icon

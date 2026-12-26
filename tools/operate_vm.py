@@ -30,6 +30,7 @@ STEPS = {
     "click": POINT, "double-click": POINT, "right-click": POINT, "drag": POINT + " " + POINT,
     "keys": r"[a-z0-9_]+(?:\+[a-z0-9_]+)*", "type": r"[ -~]*[!-~]", "picture": r"[A-Za-z0-9-]+", "still": NUMBER,
     "wait": NUMBER, "run": r"\S.*", "expect": r"\S.*", "until": NUMBER + r" \S.*", "power-button": "", "off": NUMBER,
+    "mark": "", "measure": r"[a-z][a-z -]*",
 }
 # Keys of an American keyboard, by their QEMU names.
 KEYS = {" ": "spc", "-": "minus", "=": "equal", "[": "bracket_left", "]": "bracket_right", ";": "semicolon", "'": "apostrophe",
@@ -118,7 +119,7 @@ class Connection:
 class Machine:
     def __init__(self, command, out, size):
         self.out, self.size, self.answer = out, size, ""
-        self.count, self.switched_off = 0, False
+        self.count, self.switched_off, self.marked = 0, False, time.time()
         self.control, self.commands = Connection(), Connection()
         self.process = subprocess.Popen(command(self.control.port, self.commands.port))
 
@@ -243,6 +244,11 @@ class Machine:
                 raise Problem("the last answer does not contain this")
         elif name == "until":
             self.until(float(words[0]), details.partition(" ")[2])
+        elif name == "mark":
+            self.marked = time.time()
+        elif name == "measure":
+            with open(str(self.out / "measures.txt"), "a", encoding="utf-8") as measures:
+                measures.write("%s = %.1f seconds\n" % (details, time.time() - self.marked))
         elif name == "power-button":
             self.ask("system_powerdown")
         elif name == "off":
@@ -265,7 +271,7 @@ class Machine:
         while not self.command(command, max(deadline - time.time(), 1)):
             if time.time() > deadline:
                 raise Problem("it did not succeed within %g seconds" % seconds)
-            time.sleep(0.2)
+            time.sleep(0.05)
 
     def off(self, seconds):
         try:
@@ -338,7 +344,7 @@ def main():
     size = tuple(int(length) for length in args.size.split("x"))
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    for old in [*out.glob("*.png"), out / "steps.txt", out / "console.log"]:
+    for old in [*out.glob("*.png"), out / "steps.txt", out / "console.log", out / "measures.txt"]:
         if old.exists():
             old.unlink()  # results of an earlier run could be taken for new ones
     try:

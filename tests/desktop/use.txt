@@ -1,0 +1,38 @@
+# FSD 002, checks C1 to C5 and C7 to C13, at 1280 x 800. The icons are sorted by name:
+# broken 52, crash 156, forbidden 260, hang 364, normal 468, outside 572 (pixels from the top).
+
+# C1: nobody touches the machine.
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+measure from power-on to the desktop
+still 20
+picture C1-desktop
+run free -m | awk '/^Mem/ {print "memory in use = " $3 " MB"}'
+
+# C2: icons come and go within two seconds.
+run cp /run/job/files/window.exe /home/user/Desktop/normal.exe
+wait 2
+picture C2-new-icon
+run rm /home/user/Desktop/normal.exe
+wait 2
+picture C2-icon-gone
+
+run cd /home/user/Desktop; for n in crash forbidden hang normal outside; do cp /run/job/files/window.exe $n.exe; done; echo "This is a text file" > broken.exe; chown user *; sha256sum * > /run/before; cat /run/before
+wait 2
+
+# C3: start with the mouse, then move, resize, minimise, restore and close.
+mark
+double-click 50 468
+until 30 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+measure first start of a program
+wait 2
+picture C3-open
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' windowmove --sync 300 200 getwindowgeometry
+wait 1
+drag 500 187 700 387
+wait 1
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry
+picture C3-moved
+drag 981 715 1081 755
+wait 1
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry
+picture C3-resized

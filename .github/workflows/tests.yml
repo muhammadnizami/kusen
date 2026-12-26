@@ -103,8 +103,8 @@ jobs:
           grep 'The program said: crash.exe crashes on purpose' out/crash.txt
       - name: Use the desktop
         run: |
-          mkdir -p out/files && cp out/window.exe out/crash.exe out/files/
-          python3 tools/operate_vm.py --image build/image --steps tests/desktop/first.txt --files out/files --out out/first
+          mkdir -p out/files && cp out/window.exe out/files/
+          python3 tools/operate_vm.py --image build/image --steps tests/desktop/use.txt --files out/files --out out/use
       - name: Operate a program with the mouse and the keyboard
         run: |
           before=$(sha256sum build/image/root.img)
@@ -127,4 +127,5 @@ jobs:
             out/*/results.txt
             out/*/console.log
             out/*/steps.txt
+            out/*/measures.txt
             out/*/*.png
