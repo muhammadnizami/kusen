@@ -1,7 +1,7 @@
 //! Starting what is behind an icon, and saying why if that does not work.
 
 use crate::api::*;
-use crate::logic;
+use crate::{link, logic, program_file};
 use std::mem::{size_of, zeroed};
 use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
@@ -10,31 +10,50 @@ use std::ptr::{null, null_mut};
 const LOADING: u32 = 5000;
 
 /// Starts it in the background, so that the desktop never waits.
-pub fn start(path: PathBuf) {
+pub fn start(path: PathBuf, product: String) {
     std::thread::spawn(move || {
         if let Err(reason) = try_to_start(&path) {
             let name = path.file_name().unwrap_or_default().to_string_lossy();
             let text = wide(&format!("{name} cannot start.\n\n{reason}"));
-            let title = wide(&std::env::var("NAME").unwrap_or_default());
+            let title = wide(&product);
             unsafe { MessageBoxW(null_mut(), text.as_ptr(), title.as_ptr(), MB_ICONERROR | MB_SETFOREGROUND) };
         }
     });
 }
 
 fn try_to_start(path: &Path) -> Result<(), String> {
-    let Ok(about) = std::fs::metadata(path) else { return Err("The file does not exist any more.".into()) };
+    unsafe { CoInitializeEx(null(), COINIT_APARTMENTTHREADED) };
+    let ending = |path: &Path| path.extension().unwrap_or_default().to_string_lossy().to_lowercase();
+    let mut link = None;
+    if ending(path) == "lnk" {
+        let found = link::read(path).ok_or("The link is damaged, or does not lead to a file.")?;
+        if !found.target.exists() {
+            return Err(format!("It is a link to a file that does not exist:\n{}", found.target.display()));
+        }
+        link = Some(found);
+    }
+    let program = link.as_ref().map_or(path, |link| &link.target);
+    let about = std::fs::metadata(program).map_err(|_| "The file does not exist any more.")?;
     if about.is_dir() {
         return Err("Folders cannot be opened yet.".into());
     }
-    let ending = path.extension().unwrap_or_default().to_string_lossy().to_lowercase();
-    let process = match ending.as_str() {
-        "exe" => start_program(path).map_err(|code| reason(path, code))?,
-        "lnk" => follow_link(path).map_err(|code| format!("The link does not work (error {code})."))?,
-        _ => return Err("Only programs can be started yet, not documents.".into()),
-    };
-    if process.is_null() {
-        return Ok(()); // a link to something that already runs
+    if ending(program) != "exe" {
+        return Err("Only files that end in .exe can be started yet.".into());
     }
+    let start = program_file::read_start(program).map_err(|problem| format!("The file cannot be read: {problem}"))?;
+    if let Some(problem) = logic::problem_in(&start) {
+        return Err(problem.into());
+    }
+    if program_file::is_cut_off(&start, about.len()) {
+        return Err("The file is damaged or not complete.".into());
+    }
+    let (options, folder) = link.as_ref().map_or(("", None), |link| (link.options.as_str(), Some(link.folder.as_path()).filter(|folder| folder.is_dir())));
+    let process = start_program(program, options, folder.or(program.parent())).map_err(|code| match code {
+        5 => "It is not allowed.".into(),
+        193 => "The file is damaged or not complete.".into(),
+        740 => "It asks for administrator rights.".into(),
+        _ => format!("Error {code}."),
+    })?;
     unsafe {
         let mut code = 0;
         let ended = WaitForSingleObject(process, LOADING) == 0 && GetExitCodeProcess(process, &mut code) != 0;
@@ -46,21 +65,11 @@ fn try_to_start(path: &Path) -> Result<(), String> {
     }
 }
 
-fn reason(path: &Path, code: u32) -> String {
-    let known = match code {
-        2 | 3 => Some("The file does not exist any more."),
-        5 => Some("It is not allowed."),
-        740 => Some("It asks for administrator rights."),
-        _ => std::fs::read(path).ok().and_then(|content| logic::problem_in(&content)),
-    };
-    known.map_or_else(|| format!("Error {code}."), String::from)
-}
-
-/// Starts a program in its own folder. Returns the process, or the error code.
-fn start_program(path: &Path) -> Result<Handle, u32> {
+/// Starts a program. Returns the process, or the error code.
+fn start_program(path: &Path, options: &str, folder: Option<&Path>) -> Result<Handle, u32> {
     let program = wide(&path.to_string_lossy());
-    let mut command = wide(&format!("\"{}\"", path.display()));
-    let folder = path.parent().map(|folder| wide(&folder.to_string_lossy()));
+    let mut command = wide(format!("\"{}\" {options}", path.display()).trim_end());
+    let folder = folder.map(|folder| wide(&folder.to_string_lossy()));
     unsafe {
         let startup = StartupInfo { size: size_of::<StartupInfo>() as u32, ..zeroed() };
         let mut started: ProcessInformation = zeroed();
@@ -72,17 +81,13 @@ fn start_program(path: &Path) -> Result<Handle, u32> {
     }
 }
 
-fn follow_link(path: &Path) -> Result<Handle, u32> {
-    let file = wide(&path.to_string_lossy());
-    unsafe {
-        CoInitializeEx(null(), COINIT_APARTMENTTHREADED);
-        let mut info = ShellExecuteInfo {
-            size: size_of::<ShellExecuteInfo>() as u32,
-            mask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,
-            file: file.as_ptr(),
-            show: SW_SHOWNORMAL,
-            ..zeroed()
-        };
-        if ShellExecuteExW(&mut info) == 0 { Err(GetLastError()) } else { Ok(info.process) }
+/// Shows a minimised window whose program does not answer. Only the window manager can do that.
+/// On Windows itself this does nothing.
+pub fn activate_hanging(window: Handle) {
+    let number = unsafe { GetPropW(window, wide("__wine_x11_whole_window").as_ptr()) } as usize;
+    if number != 0 {
+        if let Ok(process) = start_program(Path::new(r"Z:\usr\bin\xdotool"), &format!("windowactivate {number}"), None) {
+            unsafe { CloseHandle(process) };
+        }
     }
 }

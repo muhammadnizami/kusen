@@ -1,7 +1,5 @@
 //! Everything that can be decided without a screen.
 
-/// Space for one icon and its name, in pixels.
-pub const CELL: (i32, i32) = (100, 104);
 /// Kept free at the bottom for minimised windows and the version.
 pub const BOTTOM: i32 = 40;
 
@@ -13,23 +11,44 @@ pub enum Direction {
     Right,
 }
 
-/// How many icons fit below each other.
-pub fn rows(screen_height: i32) -> usize {
-    ((screen_height - BOTTOM) / CELL.1).max(1) as usize
+/// How the icons are laid out: columns from the left, each filled from the top.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Grid {
+    /// Space for one icon and its name, in pixels.
+    pub cell: (i32, i32),
+    /// The size of the picture.
+    pub icon: i32,
+    /// How many icons fit below each other.
+    pub rows: usize,
 }
 
-/// The top left corner of an icon's space. Icons fill the first column from the top, then the next.
-pub fn place(index: usize, rows: usize) -> (i32, i32) {
-    ((index / rows) as i32 * CELL.0, (index % rows) as i32 * CELL.1)
-}
-
-/// The icon at a point of the screen.
-pub fn icon_at(x: i32, y: i32, count: usize, rows: usize) -> Option<usize> {
-    if x < 0 || y < 0 || y >= rows as i32 * CELL.1 {
-        return None;
+impl Grid {
+    /// Icons get smaller when there are too many. If that is not enough, the columns overlap.
+    pub fn new(screen: (i32, i32), count: usize) -> Grid {
+        let make = |cell: (i32, i32), icon| Grid { cell, icon, rows: ((screen.1 - BOTTOM) / cell.1).max(1) as usize };
+        let columns = |grid: &Grid| count.div_ceil(grid.rows).max(1) as i32;
+        let large = make((100, 104), 48);
+        if columns(&large) * large.cell.0 <= screen.0 {
+            return large;
+        }
+        let small = make((76, 72), 32);
+        let width = small.cell.0.min((screen.0 - small.cell.0) / (columns(&small) - 1).max(1)).max(1);
+        Grid { cell: (width, small.cell.1), ..small }
     }
-    let index = (x / CELL.0) as usize * rows + (y / CELL.1) as usize;
-    (index < count).then_some(index)
+
+    /// The top left corner of an icon's space.
+    pub fn place(&self, index: usize) -> (i32, i32) {
+        ((index / self.rows) as i32 * self.cell.0, (index % self.rows) as i32 * self.cell.1)
+    }
+
+    /// The icon at a point of the screen.
+    pub fn icon_at(&self, x: i32, y: i32, count: usize) -> Option<usize> {
+        if x < 0 || y < 0 || y >= self.rows as i32 * self.cell.1 {
+            return None;
+        }
+        let index = (x / self.cell.0) as usize * self.rows + (y / self.cell.1) as usize;
+        (index < count).then_some(index)
+    }
 }
 
 /// The icon that an arrow key moves to. Without a selection, any arrow selects the first.
@@ -69,6 +88,7 @@ pub fn problem_in(content: &[u8]) -> Option<&'static str> {
         return cut_off;
     }
     match number(header + 4).map(|machine| machine as u16) {
+        Some(0x8664) => None, // 64-bit, as this system
         Some(0xAA64 | 0x1C0 | 0x1C4) => Some("It is made for another kind of processor (ARM)."),
         Some(0x14C) => Some("It is a 32-bit program. They do not run here yet."),
         _ => cut_off,
@@ -105,21 +125,34 @@ mod tests {
 
     #[test]
     fn icons_fill_columns_from_the_top() {
-        assert_eq!(rows(800), 7);
-        assert_eq!(rows(1080), 10);
-        assert_eq!(rows(10), 1);
-        assert_eq!(place(0, 7), (0, 0));
-        assert_eq!(place(6, 7), (0, 624));
-        assert_eq!(place(7, 7), (100, 0));
+        let grid = Grid::new((1280, 800), 30);
+        assert_eq!((grid.rows, grid.icon), (7, 48));
+        assert_eq!(Grid::new((1920, 1080), 30).rows, 10);
+        assert_eq!(Grid::new((1280, 10), 1).rows, 1);
+        assert_eq!([grid.place(0), grid.place(6), grid.place(7)], [(0, 0), (0, 624), (100, 0)]);
         for index in 0..30 {
-            let (x, y) = place(index, 7);
-            assert_eq!(icon_at(x, y, 30, 7), Some(index));
-            assert_eq!(icon_at(x + 99, y + 103, 30, 7), Some(index));
+            let (x, y) = grid.place(index);
+            assert_eq!(grid.icon_at(x, y, 30), Some(index));
+            assert_eq!(grid.icon_at(x + 99, y + 103, 30), Some(index));
         }
-        assert_eq!(icon_at(0, 0, 0, 7), None);
-        assert_eq!(icon_at(100, 0, 7, 7), None);
-        assert_eq!(icon_at(5, 730, 30, 7), None);
-        assert_eq!(icon_at(-1, 5, 30, 7), None);
+        assert_eq!(grid.icon_at(0, 0, 0), None);
+        assert_eq!(grid.icon_at(100, 0, 7), None);
+        assert_eq!(grid.icon_at(5, 730, 30), None);
+        assert_eq!(grid.icon_at(-1, 5, 30), None);
+    }
+
+    #[test]
+    fn every_icon_is_on_the_screen() {
+        for screen in [(1280, 799), (1920, 1079)] {
+            for count in [0, 1, 84, 85, 95, 160, 161, 500, 3000] {
+                let grid = Grid::new(screen, count);
+                for index in 0..count {
+                    let (x, y) = grid.place(index);
+                    assert!(x + 76 <= screen.0 && y + grid.cell.1 <= screen.1, "{index} of {count} at {x} {y}");
+                    assert_eq!(grid.icon_at(x, y, count), Some(index));
+                }
+            }
+        }
     }
 
     #[test]
@@ -156,11 +189,12 @@ mod tests {
         let with = |machine: u16| {
             let mut copy = program.clone();
             copy[132..134].copy_from_slice(&machine.to_le_bytes());
-            problem_in(&copy).unwrap()
+            problem_in(&copy)
         };
-        assert!(with(0xAA64).contains("ARM"));
-        assert!(with(0x14C).contains("32-bit"));
-        assert!(with(0x8664).contains("damaged"));
+        assert!(with(0xAA64).unwrap().contains("ARM"));
+        assert!(with(0x14C).unwrap().contains("32-bit"));
+        assert!(with(0).unwrap().contains("damaged"));
+        assert_eq!(with(0x8664), None);
         assert!(problem_in(b"").unwrap().contains("empty"));
         assert!(problem_in(b"This is text").unwrap().contains("not a Windows program"));
         for cut in [2, 0x3D, 100, 130, 134] {

@@ -1,7 +1,7 @@
 //! A window that behaves well, hangs, crashes or draws in 3D, for the desktop
 //! tests (FSD 002, R13 to R15). Written from Microsoft's public documentation.
 //!
-//! Usage: window.exe normal|hang|crash|draw|outside|forbidden [X Y]
+//! Usage: window.exe normal|hang|crash|draw|outside|full-crash|without-title|forbidden [X Y]
 //! Without options, the name of the file says what to do, so that a double-click can start each kind.
 #![allow(non_snake_case)]
 #![windows_subsystem = "windows"] // no console window in front of it
@@ -55,6 +55,7 @@ struct PixelFormat {
 extern "system" {
     fn RegisterClassW(class: *const WindowClass) -> u16;
     fn CreateWindowExW(extended_style: u32, class: *const u16, title: *const u16, style: u32, x: i32, y: i32, width: i32, height: i32, parent: Handle, menu: Handle, instance: Handle, parameter: *const c_void) -> Handle;
+    fn ShowWindow(window: Handle, command: i32) -> i32;
     fn DefWindowProcW(window: Handle, message: u32, wide: usize, long: isize) -> isize;
     fn PeekMessageW(message: *mut Message, window: Handle, first: u32, last: u32, remove: u32) -> i32;
     fn DispatchMessageW(message: *const Message) -> isize;
@@ -176,8 +177,14 @@ fn main() {
     let window = unsafe {
         let class = WindowClass { procedure, name: name.as_ptr(), background: 6 as Handle, cursor: LoadCursorW(null_mut(), 32512 as *const u16), ..zeroed_class() };
         assert!(RegisterClassW(&class) != 0, "no window class");
-        // An ordinary window with a title bar, visible at once.
-        CreateWindowExW(0, name.as_ptr(), wide(&format!("Test: {mode}")).as_ptr(), 0x10CF_0000, place(1), place(2), 480, 320, null_mut(), null_mut(), null_mut(), null())
+        // An ordinary window with a title bar, or one that is as big as the smallest screen. Visible at once.
+        let (style, width, height) = match mode.as_str() {
+            "full-crash" => (0x9000_0000, 1280, 800),
+            "without-title" => (0x900A_0000, 480, 320),
+            _ => (0x10CF_0000, 480, 320),
+        };
+        let place = |n| if mode == "full-crash" { 0 } else { place(n) };
+        CreateWindowExW(0, name.as_ptr(), wide(&format!("Test: {mode}")).as_ptr(), style, place(1), place(2), width, height, null_mut(), null_mut(), null_mut(), null())
     };
     assert!(!window.is_null(), "no window");
     say("open");
@@ -198,7 +205,12 @@ fn main() {
             }
             while answer_for(60) {}
         }
-        "crash" => {
+        "without-title" => {
+            answer_for(1);
+            unsafe { ShowWindow(window, 6) }; // minimise
+            while answer_for(60) {}
+        }
+        "crash" | "full-crash" => {
             answer_for(3);
             say("crashes now");
             unsafe { std::ptr::write_volatile(null_mut::<u8>(), 1) };

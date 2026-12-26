@@ -1,0 +1,105 @@
+# FSD 002: what the first QA round broke. Each part failed before it was fixed.
+# Icons are 104 pixels apart, the first at 52 (pixels from the top), sorted by name.
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+run cp /run/job/files/window.exe /home/user/Desktop/normal.exe; pgrep -f 'desktop[.]exe' > /run/desktop
+wait 3
+run env DISPLAY=:0 xprop -root _NET_ACTIVE_WINDOW; env DISPLAY=:0 xprop -name desktop
+
+# R5: the keyboard works although the mouse was never used, and again after a window was closed.
+keys down
+keys ret
+until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+wait 1
+keys alt+f4
+until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+wait 2
+keys ret
+until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+keys alt+f4
+until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+
+# R14: half a program in the folder, and one that arrives slowly.
+run cd /home/user/Desktop; from=$(find /usr/lib -name notepad.exe | grep x86_64 | head -1); size=$(stat -Lc %s $from); echo $from $size; for part in 5 20 40 60 80 99; do head -c $((size * part / 100)) $from > part$part.exe; done; for n in $(seq 0 19); do dd if=$from bs=$((size / 20 + 1)) skip=$n count=1 2>/dev/null >> slow.exe; sleep 0.2; done; cmp $from slow.exe
+wait 2
+picture robust-half-programs
+run pgrep -f 'desktop[.]exe' | diff /run/desktop -
+double-click 50 260
+until 10 . /etc/os-release; env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
+wait 1
+picture robust-half-program-message
+keys ret
+run rm /home/user/Desktop/part*.exe /home/user/Desktop/slow.exe
+
+# R3 and R6: links made on Windows. args.lnk opens an editor with a file name, dead.lnk leads nowhere.
+run cp /run/job/files/*.lnk /home/user/Desktop/; ls /home/user/Desktop
+wait 2
+picture robust-links
+double-click 50 52
+until 10 ps -eo args | grep -i '^[^ ]*notepad.*linked.txt'
+wait 1
+run pkill -f 'notepad[.]exe'
+wait 1
+double-click 50 156
+until 10 . /etc/os-release; env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
+wait 1
+picture robust-dead-link
+keys ret
+run rm /home/user/Desktop/*.lnk
+
+# R13: a full-screen program crashes. The mouse still works afterwards.
+run cp /run/job/files/window.exe /home/user/Desktop/full-crash.exe
+wait 2
+double-click 50 52
+until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: full-crash$'
+until 10 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: full-crash$'
+wait 2
+double-click 50 156
+until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+keys alt+f4
+until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+
+# R7 and R13: a window that hangs is minimised, comes back, and can be ended.
+run cd /home/user/Desktop; rm *; for n in hang without-title; do cp /run/job/files/window.exe $n.exe; done
+wait 2
+double-click 50 52
+until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang$'
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang$' windowmove --sync 200 100
+wait 10
+picture robust-hanging
+click 620 87
+until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang'
+wait 1
+picture robust-hanging-minimised
+click 90 784
+until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang'
+wait 1
+picture robust-hanging-back
+run pkill -9 -f 'Desktop.hang[.]exe'
+
+# R7: a window without a title bar minimises itself.
+double-click 50 156
+until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^strip$'
+wait 1
+picture robust-without-title
+click 90 784
+until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: without-title$'
+run pkill -9 -f 'without-title[.]exe'
+
+# R3: more icons than fit at the usual size.
+run cd /home/user/Desktop; rm *; for n in $(seq -w 120); do cp /run/job/files/window.exe program$n.exe; done
+wait 3
+picture robust-many-icons
+run rm /home/user/Desktop/*; cp /run/job/files/window.exe /home/user/Desktop/normal.exe
+
+# The screen itself crashes. The desktop comes back and works.
+run pgrep -f 'desktop[.]exe' | diff /run/desktop - && pkill -9 Xorg
+mark
+wait 2
+until 30 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+measure the desktop is back after the screen crashed
+wait 3
+double-click 50 52
+until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+picture robust-after-screen-crash
+power-button
+off 60

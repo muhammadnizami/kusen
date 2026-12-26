@@ -2,7 +2,7 @@
 
 A free operating system that runs Windows programs. It combines the Linux kernel, [Wine](https://www.winehq.org/) and a Windows-style desktop of its own. *Kusen* is Indonesian for "window frame".
 
-**Status: milestone 0, foundations. There is nothing to install yet.**
+**Status: milestone 1. The system starts to its own desktop in a virtual machine. There is nothing to install yet.**
 
 | Where | What |
 |---|---|
@@ -15,8 +15,10 @@ A free operating system that runs Windows programs. It combines the Linux kernel
 | Folder | Purpose |
 |---|---|
 | `branding/` | The name and logo, in one file, so a fork can rename the system with one edit |
+| `desktop/` | The desktop, an ordinary Windows program written in Rust |
 | `image/` | Builds the system image, for now only a test image |
 | `tests/conformance/` | The probe, a program that reports how Windows functions behave |
+| `tests/desktop/` | Steps that use the desktop with the mouse and the keyboard, and check what happens |
 | `tools/` | Scripts that check, build and test |
 | `.githooks/` | Runs the safety check before each push |
 

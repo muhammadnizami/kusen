@@ -5,6 +5,9 @@ StartLimitIntervalSec=0
 [Service]
 # On a fast start, the graphics card appears after this service would begin.
 ExecStartPre=/usr/bin/udevadm wait --timeout=30 /dev/dri/card0
+# Programs lose their windows when the screen stops, but parts of Wine stay behind and
+# would keep the desktop from starting again.
+ExecStartPre=-/usr/sbin/runuser -u user -- env HOME=/home/user /usr/bin/wineserver -k
 ExecStart=/usr/bin/Xorg :0 vt1 -nolisten tcp -noreset -s 0
 Restart=always
 RestartSec=1

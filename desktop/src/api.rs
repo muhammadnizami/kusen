@@ -27,6 +27,7 @@ pub const WS_EX_TOPMOST: u32 = 0x8;
 pub const WS_EX_TOOLWINDOW: u32 = 0x80;
 pub const WS_EX_NOACTIVATE: u32 = 0x800_0000;
 pub const GWL_STYLE: i32 = -16;
+pub const GWL_EXSTYLE: i32 = -20;
 pub const HWND_BOTTOM: Handle = 1 as Handle;
 pub const HWND_TOPMOST: Handle = -1isize as Handle;
 pub const SWP_NOSIZE: u32 = 0x1;
@@ -34,7 +35,6 @@ pub const SWP_NOZORDER: u32 = 0x4;
 pub const SWP_NOACTIVATE: u32 = 0x10;
 pub const SWP_ASYNCWINDOWPOS: u32 = 0x4000;
 pub const SW_HIDE: i32 = 0;
-pub const SW_SHOWNORMAL: i32 = 1;
 pub const SW_SHOWNOACTIVATE: i32 = 4;
 pub const SW_RESTORE: i32 = 9;
 pub const SM_CXSCREEN: i32 = 0;
@@ -56,9 +56,10 @@ pub const TRANSPARENT: i32 = 1;
 pub const MB_ICONERROR: u32 = 0x10;
 pub const MB_SETFOREGROUND: u32 = 0x1_0000;
 pub const SHGFI_ICON: u32 = 0x100;
-pub const SEE_MASK_NOCLOSEPROCESS: u32 = 0x40;
-pub const SEE_MASK_NOASYNC: u32 = 0x100;
-pub const SEE_MASK_FLAG_NO_UI: u32 = 0x400;
+/// Look only at the name, never into the file.
+pub const SHGFI_USEFILEATTRIBUTES: u32 = 0x10;
+pub const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
+pub const FILE_ATTRIBUTE_NORMAL: u32 = 0x80;
 pub const COINIT_APARTMENTTHREADED: u32 = 0x2;
 /// The folder "Desktop" of the current user.
 pub const FOLDERID_DESKTOP: Guid = Guid(0xB4BF_CC3A, 0xDB2C, 0x424C, [0xB0, 0x29, 0x7F, 0xE9, 0x9A, 0x87, 0xC6, 0x41]);
@@ -145,25 +146,6 @@ pub struct ProcessInformation {
     pub thread_id: u32,
 }
 
-#[repr(C)]
-pub struct ShellExecuteInfo {
-    pub size: u32,
-    pub mask: u32,
-    pub window: Handle,
-    pub verb: *const u16,
-    pub file: *const u16,
-    pub parameters: *const u16,
-    pub directory: *const u16,
-    pub show: i32,
-    pub instance: Handle,
-    pub id_list: *mut c_void,
-    pub class: *const u16,
-    pub class_key: Handle,
-    pub hot_key: u32,
-    pub icon_or_monitor: Handle,
-    pub process: Handle,
-}
-
 #[link(name = "kernel32")]
 extern "system" {
     pub fn GetLastError() -> u32;
@@ -202,7 +184,12 @@ extern "system" {
     pub fn GetWindowThreadProcessId(window: Handle, process_id: *mut u32) -> u32;
     pub fn GetSystemMetrics(index: i32) -> i32;
     pub fn GetAsyncKeyState(key: i32) -> i16;
-    pub fn PrivateExtractIconsW(file: *const u16, index: i32, width: i32, height: i32, icons: *mut Handle, ids: *mut u32, count: u32, flags: u32) -> u32;
+    pub fn CreateIconFromResourceEx(data: *const u8, size: u32, icon: i32, version: u32, width: i32, height: i32, flags: u32) -> Handle;
+    pub fn GetForegroundWindow() -> Handle;
+    pub fn GetDesktopWindow() -> Handle;
+    pub fn ClipCursor(area: *const Rect) -> i32;
+    pub fn IsHungAppWindow(window: Handle) -> i32;
+    pub fn GetPropW(window: Handle, name: *const u16) -> Handle;
     pub fn LoadIconW(instance: Handle, name: *const u16) -> Handle;
     pub fn CopyIcon(icon: Handle) -> Handle;
     pub fn DestroyIcon(icon: Handle) -> i32;
@@ -231,12 +218,12 @@ extern "system" {
 extern "system" {
     pub fn SHGetKnownFolderPath(folder: *const Guid, flags: u32, user: Handle, path: *mut *mut u16) -> i32;
     pub fn SHGetFileInfoW(path: *const u16, attributes: u32, info: *mut FileInfo, size: u32, flags: u32) -> usize;
-    pub fn ShellExecuteExW(info: *mut ShellExecuteInfo) -> i32;
 }
 
 #[link(name = "ole32")]
 extern "system" {
     pub fn CoInitializeEx(reserved: *const c_void, model: u32) -> i32;
+    pub fn CoCreateInstance(class: *const Guid, outer: *const c_void, context: u32, interface: *const Guid, object: *mut Handle) -> i32;
     pub fn CoTaskMemFree(memory: *mut c_void);
 }
 
