@@ -4,9 +4,10 @@ run systemd-run --quiet --unit=screen Xorg :0 -nolisten tcp -ac vt7
 until 30 test -S /tmp/.X11-unix/X0
 run bash /run/job/files/start.sh manager openbox
 wait 1
-run bash /run/job/files/start.sh windows wine cmd /c Z:\\run\\job\\files\\both.bat
+run bash /run/job/files/start.sh windows wine /run/job/files/window.exe normal 100 100
 until 90 grep normal:.open /tmp/windows.txt
-until 30 grep hang:.hangs /tmp/windows.txt
+run bash /run/job/files/start.sh other wine /run/job/files/window.exe hang 600 100
+until 30 grep hang:.hangs /tmp/other.txt
 wait 2
 picture 1-windows
 # Move the well-behaved window, then the one that hangs. Then minimise the first.

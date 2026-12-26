@@ -3,9 +3,10 @@ until 30 test -e /dev/dri/card0
 run systemctl start seatd; mkdir -p /run/trial; chown user /run/trial; chmod 700 /run/trial
 run bash /run/job/files/start.sh manager env -u DISPLAY labwc
 until 30 test -S /tmp/.X11-unix/X0
-run bash /run/job/files/start.sh windows wine cmd /c Z:\\run\\job\\files\\both.bat
+run bash /run/job/files/start.sh windows wine /run/job/files/window.exe normal 100 100
 until 90 grep normal:.open /tmp/windows.txt
-until 30 grep hang:.hangs /tmp/windows.txt
+run bash /run/job/files/start.sh other wine /run/job/files/window.exe hang 600 100
+until 30 grep hang:.hangs /tmp/other.txt
 wait 2
 picture 1-windows
 # Move the well-behaved window, then the one that hangs. Then minimise the first.
