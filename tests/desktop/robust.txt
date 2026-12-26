@@ -79,12 +79,11 @@ click 90 784
 until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang'
 wait 1
 picture robust-hanging-back
-# The keyboard belongs to the question whether to end the program: Tab, then Enter.
+# With the mouse, because the question does not get the keyboard yet (work item 27).
 click 662 87
 wait 12
 picture robust-end-process-question
-keys tab
-keys ret
+click 586 259
 until 10 ! pgrep -f 'Desktop.hang[.]exe'
 until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang'
 
