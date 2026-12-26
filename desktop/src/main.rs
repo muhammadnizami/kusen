@@ -51,8 +51,8 @@ const FROM_THE_SYSTEM: [&str; 7] = ["NAME", "PRETTY_NAME", "ID", "ID_LIKE", "VER
 struct State {
     /// The name of the system, without and with its version.
     product: [String; 2],
-    /// For how many looks no window had the keyboard.
-    without_keyboard: u32,
+    /// For how many looks no window was active.
+    nobody_active: u32,
     folder: PathBuf,
     items: Vec<Item>,
     selected: Option<usize>,
@@ -63,7 +63,7 @@ struct State {
 
 thread_local! {
     static STATE: RefCell<State> = RefCell::new(State {
-        product: [String::new(), String::new()], without_keyboard: 0,
+        product: [String::new(), String::new()], nobody_active: 0,
         folder: PathBuf::new(), items: Vec::new(), selected: None, minimised: Vec::new(),
         strip: null_mut(), font: null_mut(),
     });
@@ -229,17 +229,15 @@ fn look_at_windows() {
     }
 }
 
-/// Takes the keyboard when no window has it: after starting, and after the last window closed.
-fn look_at_keyboard(desktop: Handle) {
+/// A full-screen program that crashed can leave the mouse locked up. This frees it when no
+/// window of Windows is active. The window manager decides who gets the keyboard.
+fn free_the_mouse() {
     unsafe {
-        let has_it = GetForegroundWindow();
-        let nobody = has_it.is_null() || has_it == GetDesktopWindow();
-        // Not at once, because a program that just started may be about to take it.
-        if with(|state| { state.without_keyboard = if nobody { state.without_keyboard + 1 } else { 0 }; state.without_keyboard >= 2 }) {
-            // A full-screen program that crashed can leave the mouse locked up.
+        let active = GetForegroundWindow();
+        let nobody = active.is_null() || active == GetDesktopWindow();
+        // Not at once, because a program that just started may be about to become active.
+        if with(|state| { state.nobody_active = if nobody { state.nobody_active + 1 } else { 0 }; state.nobody_active >= 2 }) {
             ClipCursor(null());
-            SetForegroundWindow(desktop);
-            SetFocus(desktop);
         }
     }
 }
@@ -340,7 +338,7 @@ unsafe extern "system" fn desktop_procedure(window: Handle, message: u32, wide: 
                 InvalidateRect(window, null(), 0);
             }
             look_at_windows();
-            look_at_keyboard(window);
+            free_the_mouse();
         }
         WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => {
             let (x, y) = point(long);

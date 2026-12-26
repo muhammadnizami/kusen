@@ -30,6 +30,11 @@ picture robust-half-program-message
 keys ret
 run rm /home/user/Desktop/part*.exe /home/user/Desktop/slow.exe
 
+# R14: a small file with a picture that would need more than a gigabyte.
+run cp /run/job/files/giant.exe /home/user/Desktop/
+wait 10
+run pgrep -f 'desktop[.]exe' | diff /run/desktop - && rm /home/user/Desktop/giant.exe
+
 # R3 and R6: links made on Windows. args.lnk opens an editor with a file name, dead.lnk leads nowhere.
 run cp /run/job/files/*.lnk /home/user/Desktop/; ls /home/user/Desktop
 wait 2
@@ -74,7 +79,14 @@ click 90 784
 until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang'
 wait 1
 picture robust-hanging-back
-run pkill -9 -f 'Desktop.hang[.]exe'
+# The keyboard belongs to the question whether to end the program: Tab, then Enter.
+click 662 87
+wait 12
+picture robust-end-process-question
+keys tab
+keys ret
+until 10 ! pgrep -f 'Desktop.hang[.]exe'
+until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang'
 
 # R7: a window without a title bar minimises itself.
 double-click 50 156

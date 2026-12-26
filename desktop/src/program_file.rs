@@ -115,15 +115,20 @@ fn find(resources: &Resources, size: usize) -> Option<Vec<u8>> {
     is_complete(picture).then(|| picture.to_vec())
 }
 
-/// Whether a picture has all the bytes that its own header promises.
+/// Pictures bigger than this, in pixels, are refused. A small file can hold one that needs
+/// more memory than the machine has. Windows makes icons up to 256.
+const BIGGEST: usize = 1024;
+
+/// Whether a picture has a sensible size, and all the bytes that its own header promises.
 fn is_complete(picture: &[u8]) -> bool {
     if picture.starts_with(b"\x89PNG\r\n\x1a\n") {
-        return true;
+        let side = |at: usize| picture.get(at..at + 4).map(|bytes| u32::from_be_bytes(bytes.try_into().unwrap()) as usize);
+        return [16, 20].into_iter().all(|at| side(at).is_some_and(|side| (1..=BIGGEST).contains(&side)));
     }
     let needed = || {
         let (header, width, height) = (four(picture, 0)? as usize, four(picture, 4)? as usize, four(picture, 8)? as usize / 2);
         let (bits, packed, used) = (two(picture, 14)?, four(picture, 16)?, four(picture, 32)? as usize);
-        if header != 40 || packed != 0 || !(1..=1024).contains(&width) || !(1..=1024).contains(&height) || ![1, 4, 8, 16, 24, 32].contains(&bits) {
+        if header != 40 || packed != 0 || !(1..=BIGGEST).contains(&width) || !(1..=BIGGEST).contains(&height) || ![1, 4, 8, 16, 24, 32].contains(&bits) {
             return None;
         }
         let colours = if bits > 8 { used.min(256) } else if used == 0 { 1 << bits } else { used.min(1 << bits) };
@@ -150,6 +155,22 @@ mod tests {
         data
     }
 
+    fn png(width: u32, height: u32) -> Vec<u8> {
+        [b"\x89PNG\r\n\x1a\n\0\0\0\x0DIHDR".as_slice(), &width.to_be_bytes(), &height.to_be_bytes()].concat()
+    }
+
+    #[test]
+    fn giant_pictures_are_refused() {
+        assert!(is_complete(&png(256, 256)));
+        for (width, height) in [(20000, 20000), (256, 20000), (20000, 256), (0, 256), (u32::MAX, 1)] {
+            assert!(!is_complete(&png(width, height)), "{width} x {height}");
+        }
+        assert!(!is_complete(&png(256, 256)[..20]));
+        let mut giant = bitmap(48, 0);
+        giant[4..8].copy_from_slice(&20000u32.to_le_bytes());
+        assert!(!is_complete(&giant));
+    }
+
     /// A program with one icon of three sizes: 16, 48 and 256.
     fn program() -> Vec<u8> {
         const BASE: u32 = 0x5000;
@@ -169,7 +190,7 @@ mod tests {
         for (id, width) in [(1u8, 16u8), (2, 48), (3, 0)] {
             group.extend([width, width, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0, id, 0]);
         }
-        for (at, entry, content) in [(0x80, 0x100, bitmap(16, 1)), (0xA0, 0x110, bitmap(48, 2)), (0xC0, 0x120, b"\x89PNG\r\n\x1a\n...".to_vec()), (0xE0, 0x130, group)] {
+        for (at, entry, content) in [(0x80, 0x100, bitmap(16, 1)), (0xA0, 0x110, bitmap(48, 2)), (0xC0, 0x120, png(256, 256)), (0xE0, 0x130, group)] {
             list(&mut part, at, &[(1033, entry)]);
             let place = part.len() as u32;
             put(&mut part, entry as usize, &(BASE + place).to_le_bytes());
