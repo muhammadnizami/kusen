@@ -83,6 +83,7 @@ picture robust-hanging-back
 click 662 87
 wait 12
 picture robust-end-process-question
+run env DISPLAY=:0 xdotool search --class -- "[Oo]penbox" | while read id; do env DISPLAY=:0 xprop -id $id WM_CLASS WM_TRANSIENT_FOR _NET_WM_WINDOW_TYPE _NET_WM_USER_TIME _NET_WM_STATE; done; env DISPLAY=:0 xprop -root _NET_ACTIVE_WINDOW
 keys tab
 keys ret
 until 10 ! pgrep -f 'Desktop.hang[.]exe'
