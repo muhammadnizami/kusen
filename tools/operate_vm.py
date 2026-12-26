@@ -29,7 +29,7 @@ POINT = r"\d{1,5} \d{1,5}"
 STEPS = {
     "click": POINT, "double-click": POINT, "right-click": POINT, "drag": POINT + " " + POINT,
     "keys": r"[a-z0-9_]+(?:\+[a-z0-9_]+)*", "type": r"[ -~]*[!-~]", "picture": r"[A-Za-z0-9-]+", "still": NUMBER,
-    "wait": NUMBER, "run": r".+", "expect": r".+", "until": NUMBER + r" .+", "power-button": "", "off": NUMBER,
+    "wait": NUMBER, "run": r"\S.*", "expect": r"\S.*", "until": NUMBER + r" \S.*", "power-button": "", "off": NUMBER,
 }
 # Keys of an American keyboard, by their QEMU names.
 KEYS = {" ": "spc", "-": "minus", "=": "equal", "[": "bracket_left", "]": "bracket_right", ";": "semicolon", "'": "apostrophe",
@@ -163,15 +163,18 @@ class Machine:
     def command(self, command, seconds):
         """Runs a command in the machine. Returns whether it succeeded, and keeps its answer.
 
-        Both ways, everything is one line: a number, for the answer the exit code, and the text in base64.
+        Both ways, everything is one line: a number, for the answer the exit code, the text in base64, and a
+        full stop, which shows that nothing was cut off.
         So no text can look like the end of an answer, and no answer can be taken for that of another command.
         """
         deadline = time.time() + seconds
         self.count += 1
         try:
-            self.commands.send("%d %s" % (self.count, base64.b64encode(command.encode()).decode()))
+            self.commands.send("%d %s ." % (self.count, base64.b64encode(command.encode()).decode()))
             while True:
-                number, code, answer = self.commands.read_line(deadline).split(" ")
+                number, code, answer, end = self.commands.read_line(deadline).split(" ")
+                if end != ".":
+                    raise ValueError(end)
                 if number == str(self.count):
                     self.answer = base64.b64decode(answer, validate=True).decode("utf-8", "replace").strip("\n")
                     return code == "0"
@@ -328,7 +331,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--image", type=pathlib.Path, required=True, help="folder written by image/build.sh")
     parser.add_argument("--steps", type=pathlib.Path, required=True, help="text file with the steps")
-    parser.add_argument("--out", type=pathlib.Path, required=True, help="folder for the pictures and the record")
+    parser.add_argument("--out", type=pathlib.Path, required=True, help="folder for the pictures and the record; every .png in it is deleted first")
     parser.add_argument("--files", type=pathlib.Path, help="folder that appears in the machine as /run/job/files")
     parser.add_argument("--size", default="1280x800", help="of the screen, for example 1920x1080")
     args = parser.parse_args()

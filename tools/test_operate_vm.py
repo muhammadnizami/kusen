@@ -22,13 +22,14 @@ def answer_commands():
     line.write(b"noise\nREADY\n")
     count = 0
     for sent in line:
-        number, command = sent.decode().split()
+        number, command, end = sent.decode().split()
         command = base64.b64decode(command).decode(); note("command " + command); count += 1
         if command == "stop answering": time.sleep(60)
         status = 0 if command != "false" and not (command.startswith("third") and count % 3) else 1
         answer = command[5:] + "\nEND 0\n" if command.startswith("echo ") else "answer to " + command
-        if command == "late": line.write(b"999 0 b2xk\n"); status = 1
-        line.write(("%s %d %s\n" % (number, status, base64.b64encode(answer.encode()).decode())).encode())
+        if command == "late": line.write(b"999 0 b2xk .\n"); status = 1
+        if command == "cut off": line.write(("%s 0 \n" % number).encode()); continue
+        line.write(("%s %d %s .\n" % (number, status, base64.b64encode(answer.encode()).decode())).encode())
 threading.Thread(target=answer_commands, daemon=True).start()
 line = socket.create_connection(("127.0.0.1", control)).makefile("rwb", buffering=0)
 line.write(b'{"QMP": {}}\n')
@@ -97,6 +98,7 @@ class Operate(unittest.TestCase):
     def test_an_answer_that_looks_like_an_end(self):
         self.fails("run echo END 0\nrun false", "line 2: run false", "failed")
         self.fails("run late", "run late", "failed")
+        self.fails("run cut off", "run cut off", "cannot be read")
 
     def fails(self, steps, step, reason, *options):
         start = time.time()
@@ -148,7 +150,7 @@ class Operate(unittest.TestCase):
 
     def test_c3_wrong_steps_are_refused(self):
         for steps in ("clik 1 2", "click 1", "click a b", "click 1 2 3", "still", "until 5", "until x y", "type é", "run", "off -1",
-                      "picture ../x", "keys", "click 1280 5", "click 5 800", "drag 0 0 1280 5", "type a "):
+                      "picture ../x", "keys", "click 1280 5", "click 5 800", "drag 0 0 1280 5", "type a ", "run   ", "until 5   ", "expect  "):
             with self.assertRaises(ValueError, msg=steps) as caught:
                 operate.read_steps("wait 1\n" + steps, (1280, 800))
             self.assertIn("line 2", str(caught.exception))
