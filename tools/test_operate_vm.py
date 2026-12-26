@@ -2,16 +2,18 @@
 import contextlib
 import io
 import pathlib
+import re
 import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 import operate_vm as operate
 
 # Answers like QEMU on the first port and like the test image on the second, and writes down what it was asked.
 MACHINE = r'''
-import base64, json, socket, sys, threading, time
+import base64, json, os, socket, sys, threading, time
 control, commands, seen = int(sys.argv[1]), int(sys.argv[2]), open(sys.argv[3], "a")
 def note(text): seen.write(text + "\n"); seen.flush()
 off = threading.Event()
@@ -20,10 +22,13 @@ def answer_commands():
     line.write(b"noise\nREADY\n")
     count = 0
     for sent in line:
-        command = base64.b64decode(sent).decode(); note("command " + command); count += 1
+        number, command = sent.decode().split()
+        command = base64.b64decode(command).decode(); note("command " + command); count += 1
         if command == "stop answering": time.sleep(60)
         status = 0 if command != "false" and not (command.startswith("third") and count % 3) else 1
-        line.write(("answer to %s\nEND %d\n" % (command, status)).encode())
+        answer = command[5:] + "\nEND 0\n" if command.startswith("echo ") else "answer to " + command
+        if command == "late": line.write(b"999 0 b2xk\n"); status = 1
+        line.write(("%s %d %s\n" % (number, status, base64.b64encode(answer.encode()).decode())).encode())
 threading.Thread(target=answer_commands, daemon=True).start()
 line = socket.create_connection(("127.0.0.1", control)).makefile("rwb", buffering=0)
 line.write(b'{"QMP": {}}\n')
@@ -32,13 +37,18 @@ for sent in line:
     asked = json.loads(sent); name = asked["execute"]
     if name == "screendump":
         pictures += 1
-        open(asked["arguments"]["filename"], "wb").write(b"picture %d" % min(pictures, 4))
+        if "no-picture" not in sys.argv: open(asked["arguments"]["filename"], "wb").write(b"picture %d" % min(pictures, 4))
     note(json.dumps(asked))
+    if "garbage" in sent.decode(): line.write(b"not json\n"); continue
+    if "endless" in sent.decode():
+        while True: line.write(b'{"event": "SOMETHING"}\n'); time.sleep(0.05)
     line.write(b'{"event": "SOMETHING"}\n')
     if name == "send-key" and "nonsense" in sent.decode():
         line.write(b'{"error": {"desc": "no such key"}}\n'); continue
     line.write(b'{"return": {}}\n')
-    if name == "system_powerdown" and "stays-on" not in sys.argv: sys.exit(0)
+    if name == "system_powerdown" and "stays-on" not in sys.argv:
+        if "restarts" not in sys.argv: open(os.path.join(os.path.dirname(sys.argv[3]), "console.log"), "a").write("[ 9.1] reboot: Power down\r\n")
+        os._exit(3 if "ends-badly" in sys.argv else 0)
 '''
 
 
@@ -53,13 +63,15 @@ class Operate(unittest.TestCase):
         """Returns why it failed or None, what the machine was asked, and the record."""
         def command(control, commands):
             return [sys.executable, str(self.out / "machine.py"), str(control), str(commands), str(self.out / "seen"), *options]
+        if (self.out / "console.log").exists():
+            (self.out / "console.log").unlink()
         with contextlib.redirect_stdout(io.StringIO()):
-            problem = operate.operate(operate.read_steps(steps), command, self.out, (1280, 800))
+            problem = operate.operate(operate.read_steps(steps, (1280, 800)), command, self.out, (1280, 800))
         return problem, (self.out / "seen").read_text(), (self.out / "steps.txt").read_text(encoding="utf-8")
 
     def test_every_kind_of_step(self):
         problem, seen, record = self.operate(
-            "# a comment\n\nrun echo one two\nexpect to echo one\nclick 0 0\ndouble-click 1279 799\nright-click 5 5\n"
+            "# a comment\n\nrun echo one two\nexpect one two\nclick 0 0\ndouble-click 1279 799\nright-click 5 5\n"
             "drag 0 0 1279 799\nkeys alt+f4\ntype aB:\npicture desktop\nstill 20\nwait 0.1\nuntil 9 third\npower-button\noff 9\n")
         self.assertIsNone(problem)
         self.assertIn("command echo one two", seen)
@@ -73,7 +85,18 @@ class Operate(unittest.TestCase):
         self.assertEqual(seen.count("command third"), 2)
         for step in ("run echo one two", "click 0 0", "off 9"):  # C5
             self.assertRegex(record, r"(?m)^ *\d+\.\d s  " + step)
-        self.assertIn("answer to echo one two", record)
+        self.assertIn("            one two\n", record)
+        presses = [line.split('"down": ')[1][:4] for line in seen.splitlines() if '"down"' in line]
+        self.assertEqual(presses, ["true", "fals"] * 5)
+        self.assertGreater(operate.DOUBLE_CLICK_PAUSE, 0.01)  # a program must notice each of the two clicks
+
+    def test_typed_text_keeps_its_spaces(self):
+        seen = self.operate("type  a b")[1]
+        self.assertEqual(re.findall(r'"data": "(\w+)"', seen), ["spc", "a", "spc", "b"])
+
+    def test_an_answer_that_looks_like_an_end(self):
+        self.fails("run echo END 0\nrun false", "line 2: run false", "failed")
+        self.fails("run late", "run late", "failed")
 
     def fails(self, steps, step, reason, *options):
         start = time.time()
@@ -94,12 +117,27 @@ class Operate(unittest.TestCase):
         self.fails("keys nonsense", "keys nonsense", "no such key")
         self.fails("until 1 stop answering", "stop answering", "no answer")
         self.fails("still 1", "still 1", "kept changing")
+        self.fails("keys garbage", "keys garbage", "cannot be read")
+        self.fails("picture a", "picture a", "no picture", "no-picture")
+
+    def test_a_limit_counts_for_everything_until_the_answer(self):
+        operate.ANSWER_SECONDS, before = 1, operate.ANSWER_SECONDS
+        self.addCleanup(setattr, operate, "ANSWER_SECONDS", before)
+        self.fails("keys endless", "keys endless", "no answer")
 
     def test_c4_a_machine_that_stays_on(self):
         self.fails("power-button\noff 1", "off 1", "still on", "stays-on")
+        self.fails("power-button\noff 5", "off 5", "ended with an error", "ends-badly")
+        self.fails("power-button\noff 5", "off 5", "did not switch itself off", "restarts")
 
     def test_a_machine_that_stops_too_early(self):
         self.fails("power-button\nwait 1\npicture x", "picture x", "machine has stopped")
+        self.fails("power-button\nwait 1", "end", "machine has stopped")
+
+    def test_a_machine_that_ends_at_once(self):
+        (self.out / "machine.py").write_text("")
+        (self.out / "seen").write_text("")
+        self.fails("wait 1", "start", "ended before it was ready")
 
     def test_a_machine_that_never_answers(self):
         operate.START_SECONDS, before = 1, operate.START_SECONDS
@@ -110,12 +148,37 @@ class Operate(unittest.TestCase):
 
     def test_c3_wrong_steps_are_refused(self):
         for steps in ("clik 1 2", "click 1", "click a b", "click 1 2 3", "still", "until 5", "until x y", "type é", "run", "off -1",
-                      "picture ../x", "keys"):
+                      "picture ../x", "keys", "click 1280 5", "click 5 800", "drag 0 0 1280 5", "type a "):
             with self.assertRaises(ValueError, msg=steps) as caught:
-                operate.read_steps("wait 1\n" + steps)
+                operate.read_steps("wait 1\n" + steps, (1280, 800))
             self.assertIn("line 2", str(caught.exception))
         with self.assertRaises(ValueError):
-            operate.read_steps("# nothing")
+            operate.read_steps("# nothing", (1280, 800))
+
+    def main(self, steps, problem=None):
+        """Runs the whole tool without a machine. Returns its exit code and what it would start."""
+        (self.out / "steps").write_text(steps)
+        with mock.patch.object(sys, "argv", ["operate_vm.py", "--image", "image", "--steps", str(self.out / "steps"),
+                                             "--out", str(self.out), "--size", "1920x1080"]), \
+                mock.patch.object(operate.run_vm, "make_job_disk", return_value="job.img"), \
+                mock.patch.object(operate, "operate", return_value=problem) as started, contextlib.redirect_stdout(io.StringIO()):
+            return operate.main(), started.call_args and " ".join(map(str, started.call_args[0][1](1, 2)))
+
+    def test_exit_code_and_screen_size(self):
+        code, command = self.main("click 1900 1000")
+        self.assertEqual(code, 0)
+        self.assertIn("virtio-vga,xres=1920,yres=1080", command)
+        self.assertIn("-nic none", command)
+        self.assertIn("snapshot=on", command)
+        self.assertEqual(self.main("wait 1", "it failed")[0], 1)
+        self.assertEqual(self.main("nonsense"), (1, None))
+
+    def test_results_of_an_earlier_run_are_removed(self):
+        for steps in ("wait 1", "nonsense"):
+            for name in ("problem.png", "desktop.png", "steps.txt", "console.log"):
+                (self.out / name).write_text("old")
+            self.main(steps)
+            self.assertEqual([path.name for path in self.out.iterdir() if path.name not in ("steps", "machine.py")], [])
 
 
 if __name__ == "__main__":

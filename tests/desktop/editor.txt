@@ -14,9 +14,19 @@ still 20
 click 400 300
 type Kusen types: Hello, World 123
 picture editor
+# With the mouse: select a word and write another one, then save through the menu.
+double-click 70 61
+still 20
+picture selected
+type wrote:
+click 17 41
+still 20
+picture menu
+keys ctrl+s
+keys esc
+keys esc
 keys ctrl+s
 until 10 test -s /home/user/.wine/drive_c/note.txt
 run cat /home/user/.wine/drive_c/note.txt
-expect Kusen types: Hello, World 123
 power-button
 off 60

@@ -10,6 +10,7 @@ Specification: FSD 004 in kusen-docs.
 """
 import argparse
 import base64
+import binascii
 import json
 import pathlib
 import re
@@ -27,7 +28,7 @@ NUMBER = r"\d{1,5}(?:\.\d{1,3})?"
 POINT = r"\d{1,5} \d{1,5}"
 STEPS = {
     "click": POINT, "double-click": POINT, "right-click": POINT, "drag": POINT + " " + POINT,
-    "keys": r"[a-z0-9_]+(?:\+[a-z0-9_]+)*", "type": r"[ -~]+", "picture": r"[A-Za-z0-9-]+", "still": NUMBER,
+    "keys": r"[a-z0-9_]+(?:\+[a-z0-9_]+)*", "type": r"[ -~]*[!-~]", "picture": r"[A-Za-z0-9-]+", "still": NUMBER,
     "wait": NUMBER, "run": r".+", "expect": r".+", "until": NUMBER + r" .+", "power-button": "", "off": NUMBER,
 }
 # Keys of an American keyboard, by their QEMU names.
@@ -40,17 +41,23 @@ class Problem(Exception):
     """A step did not work."""
 
 
-def read_steps(text):
-    """Returns (line number, step, its details) for each line, and refuses what does not exist."""
+def read_steps(text, size):
+    """Returns (line number, step, its details) for each line, and refuses what does not exist.
+
+    A space at the end of a line cannot be seen, so it is refused after "type". Spaces before the text are typed.
+    """
     steps = []
     for number, line in enumerate(text.splitlines(), 1):
-        line = line.strip()
-        if not line or line.startswith("#"):
+        if not line.strip() or line.startswith("#"):
             continue
-        name, _, rest = line.partition(" ")
-        if name not in STEPS or not re.fullmatch(STEPS[name], rest.strip()):
+        name, _, details = line.partition(" ")
+        if name not in STEPS or not re.fullmatch(STEPS[name], details):
             raise ValueError("line %d is not a step: %s" % (number, line))
-        steps.append((number, name, rest.strip()))
+        if STEPS[name].startswith(POINT):
+            places = list(map(int, details.split()))
+            if any(at >= size[index % 2] for index, at in enumerate(places)):
+                raise ValueError("line %d is outside the screen: %s" % (number, line))
+        steps.append((number, name, details))
     if not steps:
         raise ValueError("there are no steps")
     return steps
@@ -75,9 +82,16 @@ class Connection:
         self.port = self.listener.getsockname()[1]
         self.socket, self.received = None, b""
 
-    def accept(self, deadline):
-        self.listener.settimeout(max(deadline - time.time(), 0.01))
-        self.socket = self.listener.accept()[0]
+    def accept(self, deadline, process):
+        self.listener.settimeout(0.2)
+        while self.socket is None:
+            try:
+                self.socket = self.listener.accept()[0]
+            except socket.timeout:
+                if process.poll() is not None:
+                    raise ConnectionError()
+                if time.time() > deadline:
+                    raise
 
     def send(self, line):
         self.socket.sendall(line.encode() + b"\n")
@@ -104,20 +118,23 @@ class Connection:
 class Machine:
     def __init__(self, command, out, size):
         self.out, self.size, self.answer = out, size, ""
+        self.count, self.switched_off = 0, False
         self.control, self.commands = Connection(), Connection()
         self.process = subprocess.Popen(command(self.control.port, self.commands.port))
 
     def start(self):
         deadline = time.time() + START_SECONDS
         try:
-            self.control.accept(deadline)
+            self.control.accept(deadline, self.process)
             self.control.read_line(deadline)
             self.ask("qmp_capabilities")
-            self.commands.accept(deadline)
+            self.commands.accept(deadline, self.process)
             while self.commands.read_line(deadline) != "READY":
                 pass
-        except (socket.timeout, ConnectionError):
+        except socket.timeout:
             raise Problem("the machine did not start within %d seconds" % START_SECONDS)
+        except ConnectionError:
+            raise Problem("the machine ended before it was ready")
 
     def close(self):
         self.process.kill()
@@ -127,40 +144,48 @@ class Machine:
 
     def ask(self, name, **arguments):
         """Gives QEMU an order and waits until it is carried out."""
+        deadline = time.time() + ANSWER_SECONDS
         try:
             self.control.send(json.dumps({"execute": name, "arguments": arguments}))
             while True:
-                answer = json.loads(self.control.read_line(time.time() + ANSWER_SECONDS))
+                answer = json.loads(self.control.read_line(deadline))
                 if "error" in answer:
                     raise Problem(answer["error"]["desc"])
                 if "return" in answer:
                     return
         except socket.timeout:
             raise Problem("no answer from the machine")
-        except (ConnectionError, OSError):
+        except ValueError:
+            raise Problem("the answer of the machine cannot be read")
+        except OSError:
             raise Problem("the machine has stopped")
 
     def command(self, command, seconds):
-        """Runs a command in the machine. Returns whether it succeeded, and keeps its answer."""
-        lines, deadline = [], time.time() + seconds
+        """Runs a command in the machine. Returns whether it succeeded, and keeps its answer.
+
+        Both ways, everything is one line: a number, for the answer the exit code, and the text in base64.
+        So no text can look like the end of an answer, and no answer can be taken for that of another command.
+        """
+        deadline = time.time() + seconds
+        self.count += 1
         try:
-            self.commands.send(base64.b64encode(command.encode()).decode())
+            self.commands.send("%d %s" % (self.count, base64.b64encode(command.encode()).decode()))
             while True:
-                line = self.commands.read_line(deadline)
-                end = re.fullmatch(r"END (\d+)", line)
-                if end:
-                    self.answer = "\n".join(lines).strip("\n")
-                    return end.group(1) == "0"
-                lines.append(line)
+                number, code, answer = self.commands.read_line(deadline).split(" ")
+                if number == str(self.count):
+                    self.answer = base64.b64decode(answer, validate=True).decode("utf-8", "replace").strip("\n")
+                    return code == "0"
         except socket.timeout:
             raise Problem("no answer to the command within %d seconds" % seconds)
-        except (ConnectionError, OSError):
+        except (ValueError, binascii.Error):
+            raise Problem("the answer to the command cannot be read")
+        except OSError:
             raise Problem("the machine has stopped")
 
     def move(self, x, y):
         place = [("x", x, self.size[0]), ("y", y, self.size[1])]
         self.ask("input-send-event", events=[
-            {"type": "abs", "data": {"axis": axis, "value": round(min(at, length - 1) * 32767 / (length - 1))}}
+            {"type": "abs", "data": {"axis": axis, "value": round(at * 32767 / (length - 1))}}
             for axis, at, length in place])
 
     def button(self, button, down):
@@ -180,6 +205,8 @@ class Machine:
     def picture(self, name):
         path = self.out / (name + ".png")
         self.ask("screendump", filename=str(path), format="png")
+        if not path.exists():
+            raise Problem("no picture was saved")
         return path.read_bytes()
 
     def step(self, name, details):
@@ -221,9 +248,9 @@ class Machine:
     def still(self, seconds):
         deadline, before = time.time() + seconds, None
         while True:
-            now = self.picture("now")
+            now = self.picture("still.now")
             if now == before:
-                (self.out / "now.png").unlink()
+                (self.out / "still.now.png").unlink()
                 return
             if time.time() > deadline:
                 raise Problem("the screen kept changing for %g seconds" % seconds)
@@ -243,6 +270,11 @@ class Machine:
                 raise Problem("the virtual machine ended with an error")
         except subprocess.TimeoutExpired:
             raise Problem("the machine is still on after %g seconds" % seconds)
+        # A restart also ends the virtual machine, so its own last words decide.
+        console = self.out / "console.log"
+        if not console.exists() or "reboot: Power down" not in console.read_text("utf-8", "replace"):
+            raise Problem("the machine did not switch itself off, it stopped in another way")
+        self.switched_off = True
 
 
 def operate(steps, command, out, size):
@@ -269,6 +301,9 @@ def operate(steps, command, out, size):
                     if name in ("run", "until") and machine.answer:
                         note("            " + machine.answer.replace("\n", "\n            "))
                     machine.answer = answer if machine.answer is None else machine.answer
+            where = "end"
+            if machine.process.poll() is not None and not machine.switched_off:
+                raise Problem("the machine has stopped")
             return None
         except Problem as problem:
             note("%6.1f s  PROBLEM at %s: %s" % (time.time() - begin, where, problem))
@@ -298,13 +333,16 @@ def main():
     parser.add_argument("--size", default="1280x800", help="of the screen, for example 1920x1080")
     args = parser.parse_args()
     size = tuple(int(length) for length in args.size.split("x"))
+    out = args.out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    for old in [*out.glob("*.png"), out / "steps.txt", out / "console.log"]:
+        if old.exists():
+            old.unlink()  # results of an earlier run could be taken for new ones
     try:
-        steps = read_steps(args.steps.read_text(encoding="utf-8"))
+        steps = read_steps(args.steps.read_text(encoding="utf-8"), size)
     except ValueError as problem:
         print("operate_vm: FAIL, %s" % problem)
         return 1
-    out = args.out.resolve()
-    out.mkdir(parents=True, exist_ok=True)
     job = run_vm.make_job_disk(out, {"operate": ""}, args.files)
     problem = operate(steps, machine_command(args.image.resolve(), job, out, size), out, size)
     print("operate_vm: " + ("FAIL, " + problem if problem else "every step worked"))

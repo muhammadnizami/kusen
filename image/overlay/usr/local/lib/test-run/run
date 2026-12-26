@@ -22,10 +22,16 @@ mount -o ro LABEL=job $job || finish no-job-disk
 if [ -e $job/operate ]; then
   exec 3<> $port
   echo READY >&3
-  # Each line is one command, in base64 so that it stays in one piece.
-  while read -r command <&3; do
-    answer=$(bash -c "$(base64 -d <<< "$command")" 2>&1 < /dev/null)
-    printf '%s\nEND %s\n' "$answer" $? >&3
+  # A line is a number and one command in base64. The answer is the same number,
+  # the exit code, and in base64 what the command wrote.
+  while read -r number command <&3; do
+    if text=$(base64 -d <<< "$command") && [ -n "$text" ]; then
+      answer=$(bash -c "$text" 2>&1 < /dev/null)
+      status=$?
+    else
+      answer='the command arrived damaged' status=255
+    fi
+    printf '%s %s %s\n' "$number" $status "$(base64 -w0 <<< "$answer")" >&3
   done
   exit
 fi
