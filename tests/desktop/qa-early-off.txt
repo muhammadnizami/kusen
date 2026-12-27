@@ -1,0 +1,7 @@
+# QA of FSD 005, R13: the power button before the desktop is there.
+until 30 systemctl is-active systemd-logind
+run systemctl is-active screen wine desktop || true
+power-button
+mark
+off 20
+measure off before the desktop was there

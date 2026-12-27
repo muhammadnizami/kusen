@@ -1,0 +1,22 @@
+# QA of FSD 005, B3: the same list on the old and the new system.
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+measure from power-on to the desktop
+run cp /run/job/files/window.exe /home/user/Desktop/normal.exe
+wait 15
+run free -m | awk '/^Mem/ {print "memory in use = " $3 " MB"}'
+mark
+double-click 50 52
+until 30 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+measure first start
+keys alt+f4
+until 10 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+wait 1
+mark
+double-click 50 52
+until 30 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+measure second start
+run . /run/job/files/qa.sh; set_value 'HKCU\Software\QA' late; pkill -9 -x wineserver; sleep 12; W '^desktop$' && W '^Test: normal$'; get_value 'HKCU\Software\QA' late || echo 'late IS LOST'
+power-button
+mark
+off 60
+measure off

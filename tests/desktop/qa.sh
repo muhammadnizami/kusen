@@ -30,3 +30,5 @@ sync_files() { for name in "$@"; do for p in $(pgrep -f "$name[.]exe"); do echo 
 set_value() { win reg add "$1" /v "$2" /d yes /f; }
 get_value() { win reg query "$1" /v "$2" | tr -d '\r' | grep yes; }
 ten() { for n in 1 2 3 4 5; do cp $F/window.exe /home/user/t$n.exe; cp $F/window32.exe /home/user/u$n.exe; done; for n in 1 2 3 4 5; do bg /home/user/t$n.exe; bg /home/user/u$n.exe; done; for _ in $(seq 200); do [ "$(W '^Test: [tu][1-5]$' | wc -l)" = 10 ] && return 0; sleep 0.1; done; W '^Test: '; return 1; }
+# Ends wineserver again and again, each time a little later in the return of the desktop.
+later() { snap; for t in "$@"; do pkill -9 -x wineserver || echo "no wineserver before $t"; sleep "$t"; done; pids | sort > /run/old; pkill -9 -x wineserver; wait_back || return 1; sleep 3; clean; }

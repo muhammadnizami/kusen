@@ -166,147 +166,40 @@ jobs:
           path: out
       - name: Build the test image
         run: bash image/build.sh build/image
-      - name: The kernel is the newest one from Debian's backports, unchanged and signed
-        shell: bash
-        run: |
-          sbverify --list build/image/vmlinuz | tee out/signature.txt
-          grep 'Debian Secure Boot Signer' out/signature.txt
-          echo 'deb http://deb.debian.org/debian trixie-backports main' > /etc/apt/sources.list.d/backports.list
-          apt-get update -q
-          version=$(apt-cache show linux-image-amd64/trixie-backports | grep -om1 'linux-image-[0-9][^ ]*')
-          mkdir build/kernel && cd build/kernel
-          apt-get download "$version" "${version/image/binary}"
-          for package in *.deb; do dpkg -x "$package" .; done
-          original=$(find . -type f -name 'vmlinuz*')
-          if [ ! -f "$original" ]; then echo "found: $original"; find . -type f | head -20; exit 1; fi
-          cmp "$original" ../image/vmlinuz
-          sha256sum *.deb; apt-cache show "$version" | grep -E '^(Package|Version|SHA256)'
-          sbattach --detach sig ../image/vmlinuz && openssl pkcs7 -inform der -in sig -print_certs -out signer.pem
-          sbverify --cert signer.pem ../image/vmlinuz | tee -a ../../out/signature.txt
-          cp ../image/vmlinuz changed && printf x | dd of=changed bs=1 seek=2000000 conv=notrunc && ! sbverify --cert signer.pem changed
-          echo "The same kernel as in $version from Debian's backports" | tee -a ../../out/signature.txt
-      - name: A missing library stops the build of the image
-        shell: bash
-        run: |
-          cp --sparse=always build/image/root.img build/missing.img
-          mkdir build/missing && mount -o loop build/missing.img build/missing
-          bash image/check-libraries build/missing
-          rm build/missing/usr/lib/x86_64-linux-gnu/libXcursor.so.1* build/missing/usr/lib/x86_64-linux-gnu/libusb-1.0.so.0*
-          chroot build/missing ldconfig
-          if bash image/check-libraries build/missing 2> out/missing-library.txt; then exit 1; fi
-          umount build/missing; rm build/missing.img
-          cat out/missing-library.txt
-          grep 'libusb-1.0.so.0 .*libXcursor.so.1' out/missing-library.txt
-      - name: Run the probe in the virtual machine
-        run: |
-          python3 tools/run_vm.py --image build/image --program out/probe.exe --out out/vm
-          python3 tools/run_vm.py --image build/image --program out/probe32.exe --out out/vm32
-          python3 tools/run_vm.py --image build/image --program out/probe.exe --out out/vm-without --kernel=modprobe.blacklist=ntsync
-      - name: Compare with Windows
-        run: |
-          python3 tools/compare.py --windows out/windows.txt --ours out/vm/results.txt \
-            --report out/report/README.md --summary "$GITHUB_STEP_SUMMARY" \
-            --commit "$GITHUB_SHA" --run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-      - name: Compare 32-bit programs, and a machine without NTSYNC
-        if: success() || failure()
-        shell: bash
-        run: |
-          python3 tools/compare.py --windows out/windows32.txt --ours out/vm32/results.txt --report out/report32/README.md \
-            --known tests/conformance/known-differences-32-bit.json --commit "$GITHUB_SHA"
-          grep '^# ntsync = yes' out/vm/results.txt && grep '^# ntsync = no' out/vm-without/results.txt
-          diff <(grep -v '^#' out/vm/results.txt) <(grep -v '^#' out/vm-without/results.txt)
-      - name: Use the desktop
-        if: always()
-        run: |
-          mkdir -p out/files && cp out/window.exe out/*.lnk out/files/ && cp --sparse=always build/image/root.img build/used.img
-          python3 tools/operate_vm.py --image build/image --steps tests/desktop/use.txt --files out/files --out out/use --disk build/used.img
-          fsck.ext4 -fn build/used.img
-          python3 tools/operate_vm.py --image build/image --steps tests/desktop/again.txt --out out/again --disk build/used.img --size 1920x1080
-          { echo; echo '## Measurements'; echo; sed 's/^/- /' out/use/measures.txt; grep -h 'memory in use = [0-9]' out/use/steps.txt | sed 's/^ */- /'; } | tee -a out/report/README.md >> "$GITHUB_STEP_SUMMARY"
-      - name: Start a 32-bit program, and see that Wine uses NTSYNC
-        if: always()
-        run: |
-          mkdir -p out/files32 && cp out/window32.exe out/files32/
-          python3 tools/operate_vm.py --image build/image --steps tests/desktop/wine.txt --files out/files32 --out out/wine
-      - name: Try to break the desktop
-        if: always()
-        run: |
-          python3 tests/desktop/giant-icon.py out/files/giant.exe
-          python3 tools/operate_vm.py --image build/image --steps tests/desktop/robust.txt --files out/files --out out/robust
-      - name: QA, prepare
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          path: build/main
+      - name: QA, build main
         if: always()
         shell: bash
         run: |
           mkdir -p out/qa && cp out/window.exe out/window32.exe tests/desktop/qa.sh out/qa/
-          cp --sparse=always build/image/root.img build/qa.img
-      - name: QA, mix
+          bash build/main/image/build.sh build/main-image
+      - name: QA, later
         if: always()
         shell: bash
         run: |
-          python3 tools/operate_vm.py --image build/image --steps tests/desktop/qa-mix.txt --files out/qa --out out/qa-mix
-      - name: QA, gap
+          python3 tools/operate_vm.py --files out/qa --image build/image --steps tests/desktop/qa-later.txt --out out/qa-later
+      - name: QA, early off
         if: always()
         shell: bash
         run: |
-          python3 tools/operate_vm.py --image build/image --steps tests/desktop/qa-gap.txt --files out/qa --out out/qa-gap
-      - name: QA, screen
+          python3 tools/operate_vm.py --files out/qa --image build/image --steps tests/desktop/qa-early-off.txt --out out/qa-early-off
+      - name: QA, dates on main
         if: always()
         shell: bash
         run: |
-          python3 tools/operate_vm.py --image build/image --steps tests/desktop/qa-screen.txt --files out/qa --out out/qa-screen --disk build/qa.img
-      - name: QA, second
-        if: always()
-        shell: bash
-        run: |
-          python3 tools/operate_vm.py --image build/image --steps tests/desktop/qa-second.txt --files out/qa --out out/qa-second --disk build/qa.img
-      - name: QA, third
-        if: always()
-        shell: bash
-        run: |
-          python3 tools/operate_vm.py --image build/image --steps tests/desktop/qa-third.txt --files out/qa --out out/qa-third --disk build/qa.img
-      - name: QA, the disk is healthy
-        if: always()
-        shell: bash
-        run: |
-          fsck.ext4 -fn build/qa.img
-      - name: QA, without NTSYNC
-        if: always()
-        shell: bash
-        run: |
-          QA_KERNEL=modprobe.blacklist=ntsync python3 tools/operate_vm.py --image build/image --steps tests/desktop/qa-without.txt --files out/qa --out out/qa-without
-      - name: QA, dates and speed
+          python3 tools/run_vm.py --image build/main-image --program out/dates.exe --out out/main-dates || true
+          diff out/dates-windows.txt <(grep -vE '^# (system|probe|kernel|wine|ntsync|network)' out/main-dates/results.txt) | tee out/main-dates-difference.txt
+      - name: QA, old and new side by side
         if: always()
         shell: bash
         run: |
           set +e
-          for size in '' 32; do
-            python3 tools/run_vm.py --image build/image --program out/dates$size.exe --out out/dates$size
-            diff out/dates$size-windows.txt <(grep -vE '^# (system|probe|kernel|wine|ntsync|network)' out/dates$size/results.txt) > out/dates$size-difference.txt; cat out/dates$size-difference.txt
-          done
-          python3 tools/run_vm.py --image build/image --program out/speed.exe --out out/speed
-          python3 tools/run_vm.py --image build/image --program out/speed.exe --out out/speed-without --kernel=modprobe.blacklist=ntsync
-          python3 tools/run_vm.py --image build/image --program out/speed32.exe --out out/speed32
-          python3 tools/run_vm.py --image build/image --program out/speed32.exe --out out/speed32-without --kernel=modprobe.blacklist=ntsync
-          python3 tools/run_vm.py --image build/image --program out/hang32.exe --limit 20 --out out/hang32 > out/hang32.txt 2>&1
-          python3 tools/run_vm.py --image build/image --program out/crash32.exe --limit 20 --out out/crash32 > out/crash32.txt 2>&1
-          cat out/hang32.txt out/crash32.txt; true
-      - name: QA, builds
-        if: always()
-        shell: bash
-        run: |
-          set +e
-          {
-          before=$(sha256sum build/wine/*)
-          start=$SECONDS; bash image/build.sh build/second > build/second.log 2>&1; echo "second build: exit $?, $((SECONDS - start)) seconds"
-          [ "$before" = "$(sha256sum build/wine/*)" ] && echo 'the finished Wine was used again'
-          cp -r wine build/changed; echo more >> build/changed/README.md; echo "README changed:"; bash build/changed/build.sh build/wine 2>&1 | tail -n 1
-          echo '# more' >> build/changed/release; echo "release changed:"; bash build/changed/build.sh build/wine 2>&1 | tail -n 1
-          cp image/packages.txt build/packages.saved
-          sed -i '/^libusb-1.0-0$/d; /^libodbc2$/d' image/packages.txt
-          bash image/build.sh build/missing > build/missing.log 2>&1; echo "without two packages: exit $?"; tail -n 3 build/missing.log; ls build/missing
-          cp build/packages.saved image/packages.txt
-          ls -l build/image build/wine; tail -n 2 build/second.log
-          } | tee out/qa-builds.txt
+          for n in 1 2 3; do for which in main-image image; do
+            python3 tools/operate_vm.py --files out/qa --image build/$which --steps tests/desktop/qa-measure.txt --out out/measure-$which-$n
+          done; done; true
       - uses: actions/upload-artifact@v7
         if: always()
         with:

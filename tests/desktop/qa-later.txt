@@ -1,0 +1,19 @@
+# QA of FSD 005: wineserver ends while the desktop is coming back; how long a new setting is in danger; the screen ends again and again.
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+run . /run/job/files/qa.sh; cp $F/window32.exe $D/n32.exe
+run . /run/job/files/qa.sh; later 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1.0 1.1 1.2 || echo QA-PROBLEM
+run . /run/job/files/qa.sh; later 0.25 0.35 0.45 0.55 0.65 0.75 0.85 0.95 0.3 0.3 0.3 0.4 0.4 0.4 || echo QA-PROBLEM
+double-click 50 52
+until 10 . /run/job/files/qa.sh; W '^Test: n32$'
+picture later-works
+run . /run/job/files/qa.sh; set_value 'HKCU\Software\QA' early
+wait 35
+run . /run/job/files/qa.sh; set_value 'HKCU\Software\QA' late; pkill -9 -x wineserver; wait_back; for k in early late; do get_value 'HKCU\Software\QA' $k || echo "$k IS LOST"; done
+run . /run/job/files/qa.sh; snap; for t in 0.5 1 1.5 2 2.5; do pkill -9 Xorg; sleep $t; done; sleep 6; back && clean || echo QA-PROBLEM
+double-click 50 52
+until 10 . /run/job/files/qa.sh; W '^Test: n32$'
+run . /run/job/files/qa.sh; set_value 'HKCU\Software\QA' last; pkill -9 Xorg
+power-button
+mark
+off 20
+measure off just after the screen ended
