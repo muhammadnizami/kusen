@@ -1,0 +1,12 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+still 20
+wait 5
+run uname -r; free -m; cat /proc/meminfo
+run for p in /proc/[0-9]*; do [ -s $p/smaps_rollup ] && echo "$(awk '/^Pss:/ {print $2}' $p/smaps_rollup) kB $(tr '\0' ' ' < $p/cmdline | cut -c1-70)"; done | sort -rn | head -25
+run lsmod | sort -k2 -rn | head -15
+run systemctl list-units --type=service --state=running --no-legend --plain
+run journalctl --no-pager -o short-monotonic -n 5
+mark
+power-button
+off 20
+measure switching off
