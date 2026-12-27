@@ -1,0 +1,137 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+wait 1
+run q=/run/job/files/q; echo ROUND 0 start; bash $q open m0; bash $q mv m0 300 200; sleep 0.6; bash $q t m0
+click 741 187
+wait 1
+double-click 640 15
+wait 1
+run q=/run/job/files/q; echo control: maximised and restored; bash $q t m0
+click 741 187
+wait 1
+click 1218 15
+wait 1
+click 90 784
+wait 1
+run q=/run/job/files/q; echo minimised and back; bash $q t m0
+double-click 640 15
+wait 1.5
+run q=/run/job/files/q; echo RESTORED should be 300 200; bash $q t m0
+picture lost-0
+run q=/run/job/files/q; bash $q kill m0
+run q=/run/job/files/q; echo ROUND 1 start; bash $q open m1; bash $q mv m1 600 300; sleep 0.6; bash $q t m1
+click 1041 287
+wait 1
+double-click 640 15
+wait 1
+run q=/run/job/files/q; echo control: maximised and restored; bash $q t m1
+click 1041 287
+wait 1
+click 1218 15
+wait 1
+click 90 784
+wait 1
+run q=/run/job/files/q; echo minimised and back; bash $q t m1
+click 1241 15
+wait 1.5
+run q=/run/job/files/q; echo RESTORED should be 600 300; bash $q t m1
+picture lost-1
+run q=/run/job/files/q; bash $q kill m1
+run q=/run/job/files/q; echo ROUND 2 start; bash $q open m2; bash $q mv m2 500 100; sleep 0.6; bash $q t m2
+click 941 87
+wait 1
+double-click 640 15
+wait 1
+run q=/run/job/files/q; echo control: maximised and restored; bash $q t m2
+click 941 87
+wait 1
+click 1218 15
+wait 1
+click 90 784
+wait 1
+run q=/run/job/files/q; echo minimised and back; bash $q t m2
+double-click 640 15
+wait 1.5
+run q=/run/job/files/q; echo RESTORED should be 500 100; bash $q t m2
+picture lost-2
+run q=/run/job/files/q; bash $q kill m2
+run q=/run/job/files/q; echo OPENS MAXIMISED 0; bash $q open whole; bash $q t whole
+double-click 640 15
+wait 1.5
+run q=/run/job/files/q; echo RESTORED should be outer 300 200 480 320; bash $q t whole
+picture whole-restored-0
+run q=/run/job/files/q; bash $q kill whole
+run q=/run/job/files/q; echo OPENS MAXIMISED 1; bash $q open whole; bash $q t whole
+click 1241 15
+wait 1.5
+run q=/run/job/files/q; echo RESTORED should be outer 300 200 480 320; bash $q t whole
+picture whole-restored-1
+run q=/run/job/files/q; bash $q kill whole
+run q=/run/job/files/q; bash $q open ob; bash $q mv ob 300 200; sleep 0.6; bash $q t ob
+click 741 187
+wait 1
+run q=/run/job/files/q; pkill -9 -x openbox; sleep 2; echo OPENBOX KILLED while maximised by the user; bash $q t ob
+double-click 640 15
+wait 1.5
+run q=/run/job/files/q; echo RESTORED; bash $q t ob
+picture ob-restored-1
+double-click 640 15
+wait 1.5
+run q=/run/job/files/q; echo AGAIN; bash $q t ob
+double-click 640 15
+wait 1.5
+run q=/run/job/files/q; echo AGAIN 2; bash $q t ob
+drag 640 15 700 300
+wait 1.5
+run q=/run/job/files/q; echo DRAGGED; bash $q t ob
+picture ob-dragged
+run q=/run/job/files/q; bash $q kill ob
+run q=/run/job/files/q; bash $q open k4; bash $q mv k4 300 200; sleep 0.5; bash $q c 500 187 4 60; sleep 2; echo 4 QUICK CLICKS; bash $q t k4; bash $q kill k4
+run q=/run/job/files/q; bash $q open k6; bash $q mv k6 300 200; sleep 0.5; bash $q c 500 187 6 60; sleep 2; echo 6 QUICK CLICKS; bash $q t k6; bash $q kill k6
+run q=/run/job/files/q; bash $q open k8; bash $q mv k8 300 200; sleep 0.5; bash $q c 500 187 8 60; sleep 2; echo 8 QUICK CLICKS; bash $q t k8; bash $q kill k8
+run q=/run/job/files/q; bash $q open one two; bash $q mv one 300 100; bash $q mv two 600 450; sleep 0.5
+click 400 300
+wait 0.5
+click 1200 50
+wait 0.5
+click 700 650
+wait 0.5
+keys alt+tab
+wait 1
+run q=/run/job/files/q; echo "alt+tab 1, first should be one: $(DISPLAY=:0 xdotool getactivewindow getwindowname)"
+keys alt+tab
+wait 1
+run q=/run/job/files/q; echo "alt+tab 2, first should be one: $(DISPLAY=:0 xdotool getactivewindow getwindowname)"
+keys alt+tab
+wait 1
+run q=/run/job/files/q; echo "alt+tab 3, first should be one: $(DISPLAY=:0 xdotool getactivewindow getwindowname)"
+click 400 300
+wait 0.5
+click 1200 50
+wait 0.5
+click 700 650
+wait 0.5
+keys alt+tab
+wait 1
+run q=/run/job/files/q; echo "alt+tab 1, first should be one: $(DISPLAY=:0 xdotool getactivewindow getwindowname)"
+keys alt+tab
+wait 1
+run q=/run/job/files/q; echo "alt+tab 2, first should be one: $(DISPLAY=:0 xdotool getactivewindow getwindowname)"
+keys alt+tab
+wait 1
+run q=/run/job/files/q; echo "alt+tab 3, first should be one: $(DISPLAY=:0 xdotool getactivewindow getwindowname)"
+picture alt-tab
+run q=/run/job/files/q; bash $q kill one two; bash $q open w1 w2 w3 w4 w5 w6 w7 w8 w9; for n in 1 2 3 4 5 6 7 8 9; do DISPLAY=:0 xdotool windowminimize $(bash $q id w$n); done; sleep 1; bash $q s | grep -A1 strip
+picture nine-minimised
+run q=/run/job/files/q; bash $q kill w1 w2 w3 w4 w5 w6 w7 w8 w9; true
+run q=/run/job/files/q; bash $q open whole corner hang; bash $q size 1920x1080; bash $q s; DISPLAY=:0 xrandr | head -20
+picture grown
+run q=/run/job/files/q; bash $q mv corner 1400 720; sleep 1; bash $q c 1841 707; sleep 1; bash $q t corner; bash $q mv hang 1400 850; bash $q size 1280x800; bash $q s; bash $q t corner whole
+picture shrunk
+run q=/run/job/files/q; bash $q c 90 784; sleep 3; echo CLICKED hang IN STRIP; bash $q s
+picture shrunk-hang
+run q=/run/job/files/q; bash $q kill hang; bash $q c 640 15 2; sleep 2; bash $q c 640 15 2; sleep 2; echo RESTORED ON SMALL; bash $q s; bash $q t corner whole
+picture shrunk-restored
+run q=/run/job/files/q; bash $q kill corner whole; bash $q size 1920x1080; bash $q open p1 p2; bash $q mv p1 1400 850; bash $q mv p2 1500 600; DISPLAY=:0 xdotool windowminimize $(bash $q id p2); sleep 1; bash $q size 1280x800; bash $q t p1 p2; bash $q c 90 784; sleep 2; echo P2 BACK; bash $q t p2
+picture shrunk-minimised
+power-button
+off 20

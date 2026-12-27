@@ -1,5 +1,0 @@
-until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
-run grep '"late"' /home/user/.wine/user.reg || echo LOST; journalctl --no-pager -k | grep -iE 'recovery|orphan|ext4.*error'; sha256sum -c /root/before; true
-run journalctl --no-pager -b -1 -o short-precise | grep -iE 'stopping|stopped|timed|kill|SIG' | tail -40
-power-button
-off 20
