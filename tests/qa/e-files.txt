@@ -1,0 +1,41 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+wait 1
+run q=/run/job/files/q; pgrep -f 'desktop[.]exe' > /run/desktop; mkdir -p /home/user/.wine/drive_c/{work,folder}; cp /run/job/files/qa.exe /home/user/.wine/drive_c/work/linked.exe; echo x > /home/user/.wine/drive_c/work/note.txt; cd /run/job/files; cp long.lnk nofolder.lnk options.lnk tofolder.lnk totext.lnk /home/user/Desktop/; chown -R user /home/user/.wine/drive_c/work /home/user/.wine/drive_c/folder /home/user/Desktop
+wait 2
+picture links
+double-click 50 52
+wait 3
+double-click 50 156
+wait 3
+double-click 50 260
+wait 3
+run q=/run/job/files/q; bash $q rec 14 | cut -c1-300; bash $q kill linked
+double-click 50 364
+wait 2
+run bash /run/job/files/q look
+keys ret
+wait 1
+double-click 50 468
+wait 2
+run bash /run/job/files/q look
+keys ret
+# How many programs do quick clicks start?
+run q=/run/job/files/q; rm -f /home/user/Desktop/*; bash $q put normal; for n in 2 3 4 5 6 10; do bash $q c 50 52 $n 50; sleep 4; echo "$n clicks: $(pgrep -fc 'Desktop.normal[.]exe') programs"; bash $q kill normal; done
+# Odd names and things in the folder
+run q=/run/job/files/q; cd /home/user/Desktop; rm -f *; mkdir folder folder.exe; echo x > 'a & b.txt'; cp /run/job/files/qa.exe 'a & b.exe'; cp /run/job/files/qa.exe 'a%PATH%b.exe'; cp /run/job/files/qa.exe 'colon:name.exe'; cp /run/job/files/qa.exe "$(printf 'x%.0s' {1..200}).exe"; ln -s /nowhere dangling.exe; ln -s . loop; cp /run/job/files/qa.exe locked.exe; chown user *; chown root locked.exe; chmod 000 locked.exe; head -c 100 /run/job/files/qa.exe > head.exe; touch .hidden; cp /run/job/files/qa.exe .exe; ls -la
+wait 3
+picture odd-names
+run q=/run/job/files/q; for y in 52 156 260 364 468 572 676; do bash $q c 50 $y 2; sleep 2; echo "== column 1, $y"; bash $q look | grep -v '^window: desktop'; DISPLAY=:0 xdotool key Return; sleep 0.3; pkill -9 -f 'Desktop.*[.]exe'; done
+run q=/run/job/files/q; for y in 52 156 260 364 468 572; do bash $q c 150 $y 2; sleep 2; echo "== column 2, $y"; bash $q look | grep -v '^window: desktop'; DISPLAY=:0 xdotool key Return; sleep 0.3; pkill -9 -f 'Desktop.*[.]exe'; done
+run pgrep -f 'desktop[.]exe' | diff /run/desktop - && echo SAME DESKTOP; rm -rf /home/user/Desktop/* /home/user/Desktop/.??*
+# 60 damaged links
+run cp /run/job/files/fuzz/*.lnk /home/user/Desktop/; sleep 6; pgrep -f 'desktop[.]exe' | diff /run/desktop - && echo SAME DESKTOP
+picture fuzzed-links
+run q=/run/job/files/q; for y in 52 156 260 364 468 572 676; do for x in 50 150 250 350; do bash $q c $x $y 2; sleep 0.2; done; done; sleep 4; bash $q look | grep -v desktop | cut -c1-200 | sort | uniq -c; pgrep -f 'desktop[.]exe' | diff /run/desktop - && echo SAME DESKTOP
+picture many-messages
+# Message boxes and their desktop: does the desktop crash close them, do started programs live?
+run q=/run/job/files/q; pkill -9 -f 'desktop[.]exe'; sleep 2; bash $q s; rm -f /home/user/Desktop/*; bash $q put gone; rm -rf /home/user/Desktop; sleep 1.5; bash $q s | head -3; runuser -u user -- mkdir /home/user/Desktop; bash $q put back; sleep 2; bash $q c 50 52 2; sleep 3; echo FOLDER REPLACED; bash $q s
+picture folder-replaced
+run runuser -u user -- env HOME=/home/user wine --version; find / -xdev \( -iname '*kusen*' \) 2>/dev/null | head; ls -la /home/user /tmp | head -40; ss -ltnup 2>/dev/null
+power-button
+off 20

@@ -1,0 +1,26 @@
+#!/bin/bash
+# QA helper: never fails, prints what it sees.
+export DISPLAY=:0 HOME=/home/user WINEDEBUG=-all
+F=/run/job/files; D=/home/user/Desktop; R=/home/user/.wine/drive_c/test-record.txt
+id() { xdotool search --name "^Test: $1\$" 2>/dev/null | tail -1; }
+state() {
+  echo "screen: $(xdotool getdisplaygeometry)  active: $(xdotool getactivewindow getwindowname 2>/dev/null)"
+  for w in $(xdotool search --name '^(Test: .*|strip|desktop)$' 2>/dev/null); do
+    xwininfo -id $w | awk -v n="$(xdotool getwindowname $w)" '/Absolute/ {p=p" "$NF} /Width|Height/ {s=s" "$NF} /Map State/ {m=$NF} END {print "  X " n ": client at" p " size" s " " m}'
+    xprop -id $w _NET_WM_STATE 2>/dev/null | sed 's/_NET_WM_STATE//g; s/^/      /'
+  done
+}
+case $1 in
+  put) shift; for n; do cp $F/qa.exe $D/$n.exe; done; chown user $D/*; sleep 1.5 ;;
+  open) shift; for n; do mkdir -p /home/user/bin; cp $F/qa.exe /home/user/bin/$n.exe; chmod -R a+rX /home/user/bin; (cd /home/user/bin; setsid runuser -u user -- env HOME=/home/user DISPLAY=:0 WINEDEBUG=-all "WINEDLLOVERRIDES=mscoree,mshtml=;winedbg.exe=d" /usr/local/bin/wine /home/user/bin/$n.exe > /dev/null 2>&1 < /dev/null &) ; done; sleep 3 ;;
+  c) xdotool mousemove $2 $3; sleep 0.1; xdotool click --repeat ${4:-1} --delay ${5:-60} 1 ;;
+  drag) xdotool mousemove $2 $3 mousedown 1; for i in 1 2 3 4 5 6 7 8 9 10; do xdotool mousemove $(($2 + ($4 - $2) * i / 10)) $(($3 + ($5 - $3) * i / 10)); sleep 0.03; done; xdotool mouseup 1 ;;
+  mv) xdotool windowmove --sync $(id $2) $3 $4 ;;
+  size) xrandr --size $2; sleep 2.5 ;;
+  s) state ;;
+  rec) tail -n ${2:-6} $R | tr -d '\r' ;;
+  look) timeout 20 runuser -u user -- env HOME=/home/user DISPLAY=:0 WINEDEBUG=-all wine $F/look.exe | tr -d '\r' ;;
+  kill) shift; for n; do pkill -9 -f "$n[.]exe"; done; sleep 1 ;;
+  id) id $2 ;;
+esac
+exit 0

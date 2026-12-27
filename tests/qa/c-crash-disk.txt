@@ -1,0 +1,17 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+wait 1
+run q=/run/job/files/q; bash $q open one hang whole; for i in 1 2 3 4 5; do pkill -9 -f 'desktop[.]exe'; sleep 0.7; done; sleep 3; echo DESKTOP KILLED 5 TIMES; bash $q s
+run q=/run/job/files/q; bash $q put normal; for i in 1 2 3 4; do pkill -9 -x openbox; sleep 0.4; done; sleep 2; echo OPENBOX KILLED 4 TIMES; bash $q s; bash $q kill whole hang; bash $q mv one 300 200; bash $q c 1200 50; DISPLAY=:0 xdotool key Down Return; sleep 2; echo DESKTOP KEYS start normal; bash $q s
+picture after-openbox
+run q=/run/job/files/q; pkill -9 -x openbox; pkill -9 -f 'desktop[.]exe'; sleep 5; echo BOTH KILLED; bash $q s; ps -eo args | grep -c '[d]esktop.exe'
+run q=/run/job/files/q; bash $q open hang; bash $q c 400 300; sleep 6; pkill -9 -x wineserver; for i in $(seq 100); do DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$' > /dev/null 2>&1 && break; sleep 0.1; done; echo "BACK after $i tenths"; sleep 1; bash $q s; ps -eo args | grep '[.]exe'
+run q=/run/job/files/q; (bash $q open one two three &); sleep 0.4; pkill -9 -x wineserver; sleep 8; echo WINESERVER KILLED DURING STARTS; bash $q s; ps -eo args | grep '[.]exe'
+run q=/run/job/files/q; pkill -9 -x wineserver; sleep 0.5; pkill -9 -x wineserver; pkill -9 -x Xorg; sleep 9; echo WINESERVER TWICE AND XORG; bash $q s; ps -eo args | grep '[.]exe'
+run q=/run/job/files/q; pkill -9 -x Xorg; sleep 1.5; pkill -9 -x Xorg; for i in $(seq 200); do DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$' > /dev/null 2>&1 && break; sleep 0.1; done; echo "XORG TWICE, BACK after $i tenths"; sleep 3; bash $q s; systemctl --failed --no-legend; systemctl is-active screen window-manager wine desktop; pgrep -x wineserver | wc -l
+picture after-all-crashes
+double-click 50 52
+wait 3
+run q=/run/job/files/q; echo NORMAL FROM ICON; bash $q s; bash $q open hang stubborn stubborn2 whole; bash $q c 400 300; sleep 6; bash $q s
+run runuser -u user -- env HOME=/home/user DISPLAY=:0 WINEDEBUG=-all wine reg add 'HKCU\Software\Test' /v late /d yes /f; sha256sum /home/user/Desktop/* > /root/before
+power-button
+off 20
