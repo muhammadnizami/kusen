@@ -1,0 +1,8 @@
+# QA: wineserver ends with a program open, on the old and the new system. Debian gives it another process name.
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+run cp /run/job/files/window.exe /home/user/Desktop/n64.exe
+wait 2
+double-click 50 52
+until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: n64$'
+run . /run/job/files/qa.sh; ps -eo pid,comm,args | grep '[w]ineserver'; set_value 'HKCU\Software\QA' late; pgrep '^wineserver' > /run/servers; kill -9 $(cat /run/servers); sleep 12; echo "desktop: $(W '^desktop$')"; echo "program window: $(W '^Test: n64$')"; pgrep -af '[.]exe'; ps -eo pid,comm | grep '[w]ineserver'; get_value 'HKCU\Software\QA' late || echo 'late IS LOST'
+picture server-end

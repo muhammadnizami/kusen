@@ -1,0 +1,20 @@
+# QA: the screen ends five times. Then a double-click where the mouse already was, and one after moving it.
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+run . /run/job/files/qa.sh; cp $F/window.exe $D/n64.exe
+wait 2
+double-click 50 52
+until 10 . /run/job/files/qa.sh; W '^Test: n64$'
+run . /run/job/files/qa.sh; for t in 0.5 1 1.5 2 2.5; do pkill -9 Xorg; sleep $t; done; sleep 8; W '^desktop$'; xdotool getmouselocation
+double-click 50 52
+wait 4
+run . /run/job/files/qa.sh; xdotool getmouselocation; W '^Test: n64$' || echo 'NO WINDOW without moving'
+click 900 600
+double-click 50 52
+wait 4
+run . /run/job/files/qa.sh; xdotool getmouselocation; W '^Test: n64$' || echo 'NO WINDOW after moving'
+picture screens-end
+run . /run/job/files/qa.sh; set_value 'HKCU\Software\QA' last; pkill -9 Xorg
+power-button
+mark
+off 20
+measure off just after the screen ended

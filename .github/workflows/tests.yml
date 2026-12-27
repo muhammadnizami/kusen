@@ -176,29 +176,13 @@ jobs:
         run: |
           mkdir -p out/qa && cp out/window.exe out/window32.exe tests/desktop/qa.sh out/qa/
           bash build/main/image/build.sh build/main-image
-      - name: QA, later
-        if: always()
-        shell: bash
-        run: |
-          python3 tools/operate_vm.py --files out/qa --image build/image --steps tests/desktop/qa-later.txt --out out/qa-later
-      - name: QA, early off
-        if: always()
-        shell: bash
-        run: |
-          python3 tools/operate_vm.py --files out/qa --image build/image --steps tests/desktop/qa-early-off.txt --out out/qa-early-off
-      - name: QA, dates on main
-        if: always()
-        shell: bash
-        run: |
-          python3 tools/run_vm.py --image build/main-image --program out/dates.exe --out out/main-dates || true
-          diff out/dates-windows.txt <(grep -vE '^# (system|probe|kernel|wine|ntsync|network)' out/main-dates/results.txt) | tee out/main-dates-difference.txt
-      - name: QA, old and new side by side
+      - name: QA, old and new
         if: always()
         shell: bash
         run: |
           set +e
-          for n in 1 2 3; do for which in main-image image; do
-            python3 tools/operate_vm.py --files out/qa --image build/$which --steps tests/desktop/qa-measure.txt --out out/measure-$which-$n
+          for which in main-image image; do for list in screens server; do
+            python3 tools/operate_vm.py --files out/qa --image build/$which --steps tests/desktop/qa-$list.txt --out out/$list-$which
           done; done; true
       - uses: actions/upload-artifact@v7
         if: always()
