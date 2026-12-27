@@ -6,22 +6,22 @@ until 20 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
 wait 2
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry; env DISPLAY=:0 xprop -name 'Test: normal' WM_NORMAL_HINTS _NET_WM_STATE _NET_FRAME_EXTENTS
 run wc -l < /tmp/log1 > /tmp/at; true
-run set -- $(env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry --shell | sed -n 's/^[XY]=//p'); env DISPLAY=:0 xdotool mousemove $(($1 + 200)) $(($2 - 15)) click --repeat 2 --delay 60 1
+run set -- $(env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry --shell | sed -n 's/^[XY]=//p'); env DISPLAY=:0 xdotool mousemove $(($1 + 200)) $(($2 - 45)) click --repeat 2 --delay 60 1
 wait 2
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry; env DISPLAY=:0 xprop -name 'Test: normal' WM_NORMAL_HINTS _NET_WM_STATE _NET_FRAME_EXTENTS
 picture fresh
 run tail -n +$(cat /tmp/at) /tmp/log1 | grep -vE 'MotionNotify|NCHITTEST|SetCursor|set_window_cursor|PropertyNotify.*USER_TIME' | cut -c1-230 | head -120
-run set -- $(env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry --shell | sed -n 's/^[XY]=//p'); env DISPLAY=:0 xdotool mousemove $(($1 + 200)) $(($2 - 15)) click --repeat 2 --delay 60 1
+run set -- $(env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry --shell | sed -n 's/^[XY]=//p'); env DISPLAY=:0 xdotool mousemove $(($1 + 200)) $(($2 - 45)) click --repeat 2 --delay 60 1
 wait 2
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry; env DISPLAY=:0 xprop -name 'Test: normal' WM_NORMAL_HINTS _NET_WM_STATE _NET_FRAME_EXTENTS
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' windowmove --sync 300 200
 wait 1
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry; env DISPLAY=:0 xprop -name 'Test: normal' WM_NORMAL_HINTS _NET_WM_STATE _NET_FRAME_EXTENTS
-drag 500 215 700 315
+drag 500 185 700 285
 wait 1
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry; env DISPLAY=:0 xprop -name 'Test: normal' WM_NORMAL_HINTS _NET_WM_STATE _NET_FRAME_EXTENTS
 run wc -l < /tmp/log1 > /tmp/at; true
-run set -- $(env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry --shell | sed -n 's/^[XY]=//p'); env DISPLAY=:0 xdotool mousemove $(($1 + 200)) $(($2 - 15)) click --repeat 2 --delay 60 1
+run set -- $(env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry --shell | sed -n 's/^[XY]=//p'); env DISPLAY=:0 xdotool mousemove $(($1 + 200)) $(($2 - 45)) click --repeat 2 --delay 60 1
 wait 2
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry; env DISPLAY=:0 xprop -name 'Test: normal' WM_NORMAL_HINTS _NET_WM_STATE _NET_FRAME_EXTENTS
 picture dragged
