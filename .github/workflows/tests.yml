@@ -152,8 +152,10 @@ jobs:
           mkdir build/kernel && cd build/kernel
           apt-get download "$version" "${version/image/binary}"
           for package in *.deb; do dpkg -x "$package" .; done
-          find . -name 'vmlinuz-*'
-          cmp "$(find . -name 'vmlinuz-*' -type f)" ../image/vmlinuz
+          original=$(find . -type f -name 'vmlinuz*')
+          if [ ! -f "$original" ]; then echo "found: $original"; find . -type f | head -20; exit 1; fi
+          cmp "$original" ../image/vmlinuz
+          echo "The same kernel as in $version from Debian's backports" | tee -a ../../out/signature.txt
       - name: A missing library stops the build of the image
         shell: bash
         run: |
