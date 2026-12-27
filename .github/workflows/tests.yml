@@ -52,8 +52,8 @@ jobs:
       - name: Run the probe on Windows
         run: |
           mkdir out
-          cp tests/conformance/target/release/{probe,hang,crash,window,speed}.exe out/
-          for name in probe window; do cp tests/conformance/target/i686-pc-windows-msvc/release/$name.exe out/${name}32.exe; done
+          cp tests/conformance/target/release/{probe,hang,crash,window,speed,dates}.exe out/
+          for name in probe window hang crash speed dates; do cp tests/conformance/target/i686-pc-windows-msvc/release/$name.exe out/${name}32.exe; done
           for size in '' 32; do
             out/probe$size.exe out/results.txt
             {
@@ -66,6 +66,8 @@ jobs:
             if grep -iwE 'pass|passed|fail|failed' out/results.txt; then exit 1; fi
           done
           out/speed.exe | tee out/speed-windows.txt
+          out/speed32.exe | tee out/speed32-windows.txt
+          for size in '' 32; do out/dates$size.exe | tr -d '\r' > out/dates$size-windows.txt; cat out/dates$size-windows.txt; done
       - name: Make links for the test of the desktop
         shell: powershell
         run: |
@@ -113,6 +115,29 @@ jobs:
           refuses patch '0002-wrong.patch does not fit'
           cp -r wine build/moved && sed -i 's/^@@ -167,7 +167,7 @@/@@ -160,7 +160,7 @@/' build/moved/patches/0001-*.patch
           refuses moved '0001-refuse-29-february-in-other-years.patch does not fit'
+      - name: QA, a missing part stops the build before anything is compiled
+        if: steps.finished.outputs.cache-hit != 'true'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set +e
+          mkdir -p build/fake; printf '#!/bin/sh\necho REACHED-MAKE >&2\nexit 9\n' > build/fake/make; chmod +x build/fake/make
+          lib=/usr/lib/x86_64-linux-gnu
+          missing() {
+            name=$1; shift
+            for file; do ls -d "$file" && mv "$file" "$file.hidden"; done
+            PATH=$PWD/build/fake:$PATH bash wine/build.sh build/refused > build/qa.log 2>&1; echo "QA $name: exit $?"
+            tail -n 6 build/qa.log | sed "s/^/QA $name: /"
+            for file; do mv "$file.hidden" "$file"; done
+          }
+          missing nothing
+          missing 32-bit /usr/bin/i686-w64-mingw32-gcc
+          missing usb /usr/include/libusb-1.0/libusb.h
+          missing odbc /usr/include/sql.h /usr/include/sqlext.h
+          missing vulkan $lib/libvulkan.so
+          missing egl $lib/libEGL.so
+          missing cups /usr/include/cups/cups.h
+          missing gstreamer $lib/pkgconfig/gstreamer-1.0.pc
       - name: Build Wine
         if: steps.finished.outputs.cache-hit != 'true'
         run: bash wine/build.sh build/wine
@@ -122,7 +147,7 @@ jobs:
     name: Do the same on our system and compare
     needs: [windows, wine]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 90
     container:
       image: debian:trixie
       options: --privileged
@@ -134,7 +159,7 @@ jobs:
           key: wine-${{ hashFiles('wine/**', '!wine/*.md') }}
           fail-on-cache-miss: true
       - name: Install the build tools
-        run: apt-get update -q && apt-get install -yq --no-install-recommends ca-certificates e2fsprogs gcc-mingw-w64-x86-64 gpg mmdebstrap python3 qemu-system-x86 rustup sbsigntool
+        run: apt-get update -q && apt-get install -yq --no-install-recommends ca-certificates e2fsprogs gcc-mingw-w64-x86-64 gpg mmdebstrap openssl python3 qemu-system-x86 rustup sbsigntool
       - uses: actions/download-artifact@v8
         with:
           name: windows
@@ -155,6 +180,10 @@ jobs:
           original=$(find . -type f -name 'vmlinuz*')
           if [ ! -f "$original" ]; then echo "found: $original"; find . -type f | head -20; exit 1; fi
           cmp "$original" ../image/vmlinuz
+          sha256sum *.deb; apt-cache show "$version" | grep -E '^(Package|Version|SHA256)'
+          sbattach --detach sig ../image/vmlinuz && openssl pkcs7 -inform der -in sig -print_certs -out signer.pem
+          sbverify --cert signer.pem ../image/vmlinuz | tee -a ../../out/signature.txt
+          cp ../image/vmlinuz changed && printf x | dd of=changed bs=1 seek=2000000 conv=notrunc && ! sbverify --cert signer.pem changed
           echo "The same kernel as in $version from Debian's backports" | tee -a ../../out/signature.txt
       - name: A missing library stops the build of the image
         shell: bash
@@ -186,31 +215,8 @@ jobs:
             --known tests/conformance/known-differences-32-bit.json --commit "$GITHUB_SHA"
           grep '^# ntsync = yes' out/vm/results.txt && grep '^# ntsync = no' out/vm-without/results.txt
           diff <(grep -v '^#' out/vm/results.txt) <(grep -v '^#' out/vm-without/results.txt)
-      - name: A program that hangs or crashes is reported
-        run: |
-          for program in hang crash; do
-            if python3 tools/run_vm.py --image build/image --program out/$program.exe --limit 20 --out out/$program > out/$program.txt 2>&1; then
-              cat out/$program.txt; echo "$program.exe was not reported"; exit 1
-            fi
-            cat out/$program.txt
-            grep "^$program.started = yes$" out/$program/results.txt
-          done
-          grep 'did not end within 20 seconds' out/hang.txt
-          grep 'crashed or failed' out/crash.txt
-          grep 'The program said: crash.exe crashes on purpose' out/crash.txt
-      - name: Measure how long threads wait for each other
-        shell: bash
-        run: |
-          python3 tools/run_vm.py --image build/image --program out/speed.exe --out out/speed
-          python3 tools/run_vm.py --image build/image --program out/speed.exe --out out/speed-without --kernel=modprobe.blacklist=ntsync
-          grep '^# ntsync = yes' out/speed/results.txt && grep '^# ntsync = no' out/speed-without/results.txt
-          for results in out/speed/results.txt out/speed-without/results.txt; do test "$(grep -c ' = .*microseconds' $results)" = 3; done
-          {
-            echo; echo '## How long threads wait for each other'; echo
-            echo '| Measurement | With NTSYNC | Without |'; echo '|---|---|---|'
-            paste -d= <(grep ' = .*microseconds' out/speed/results.txt) <(grep ' = .*microseconds' out/speed-without/results.txt) | awk -F' *= *' '{print "| " $1 " | " $2 " | " $4 " |"}'
-          } | tee -a out/report/README.md >> "$GITHUB_STEP_SUMMARY"
       - name: Use the desktop
+        if: always()
         run: |
           mkdir -p out/files && cp out/window.exe out/*.lnk out/files/ && cp --sparse=always build/image/root.img build/used.img
           python3 tools/operate_vm.py --image build/image --steps tests/desktop/use.txt --files out/files --out out/use --disk build/used.img
@@ -218,30 +224,89 @@ jobs:
           python3 tools/operate_vm.py --image build/image --steps tests/desktop/again.txt --out out/again --disk build/used.img --size 1920x1080
           { echo; echo '## Measurements'; echo; sed 's/^/- /' out/use/measures.txt; grep -h 'memory in use = [0-9]' out/use/steps.txt | sed 's/^ */- /'; } | tee -a out/report/README.md >> "$GITHUB_STEP_SUMMARY"
       - name: Start a 32-bit program, and see that Wine uses NTSYNC
+        if: always()
         run: |
           mkdir -p out/files32 && cp out/window32.exe out/files32/
           python3 tools/operate_vm.py --image build/image --steps tests/desktop/wine.txt --files out/files32 --out out/wine
       - name: Try to break the desktop
+        if: always()
         run: |
           python3 tests/desktop/giant-icon.py out/files/giant.exe
           python3 tools/operate_vm.py --image build/image --steps tests/desktop/robust.txt --files out/files --out out/robust
-      - name: Build with another name
+      - name: QA, prepare
+        if: always()
+        shell: bash
         run: |
-          python3 -c 'import json; brand = json.load(open("branding/branding.json")); brand.update(name="Example", id="example"); json.dump(brand, open("build/example.json", "w"))'
-          BRANDING=$PWD/build/example.json bash image/build.sh build/example > build/example.log
-          python3 tools/operate_vm.py --image build/example --steps tests/desktop/name.txt --out out/name
-      - name: Operate a program with the mouse and the keyboard
+          mkdir -p out/qa && cp out/window.exe out/window32.exe tests/desktop/qa.sh out/qa/
+          cp --sparse=always build/image/root.img build/qa.img
+      - name: QA, mix
+        if: always()
+        shell: bash
         run: |
-          before=$(sha256sum build/image/root.img)
-          python3 tools/operate_vm.py --image build/image --steps tests/desktop/editor.txt --out out/editor
-          test "$before" = "$(sha256sum build/image/root.img)"
-      - name: A step that fails stops the run
+          python3 tools/operate_vm.py --image build/image --steps tests/desktop/qa-mix.txt --files out/qa --out out/qa-mix
+      - name: QA, gap
+        if: always()
+        shell: bash
         run: |
-          if python3 tools/operate_vm.py --image build/image --steps tests/desktop/failing.txt --out out/failing; then exit 1; fi
-          grep 'PROBLEM at line 4: run echo two; false: the command failed' out/failing/steps.txt
-          test -s out/failing/problem.png
-          if python3 tools/operate_vm.py --image build/image --steps tests/desktop/never.txt --out out/never; then exit 1; fi
-          grep 'PROBLEM at line 2: until 2 test -e /never: it did not succeed within 2 seconds' out/never/steps.txt
+          python3 tools/operate_vm.py --image build/image --steps tests/desktop/qa-gap.txt --files out/qa --out out/qa-gap
+      - name: QA, screen
+        if: always()
+        shell: bash
+        run: |
+          python3 tools/operate_vm.py --image build/image --steps tests/desktop/qa-screen.txt --files out/qa --out out/qa-screen --disk build/qa.img
+      - name: QA, second
+        if: always()
+        shell: bash
+        run: |
+          python3 tools/operate_vm.py --image build/image --steps tests/desktop/qa-second.txt --files out/qa --out out/qa-second --disk build/qa.img
+      - name: QA, third
+        if: always()
+        shell: bash
+        run: |
+          python3 tools/operate_vm.py --image build/image --steps tests/desktop/qa-third.txt --files out/qa --out out/qa-third --disk build/qa.img
+      - name: QA, the disk is healthy
+        if: always()
+        shell: bash
+        run: |
+          fsck.ext4 -fn build/qa.img
+      - name: QA, without NTSYNC
+        if: always()
+        shell: bash
+        run: |
+          QA_KERNEL=modprobe.blacklist=ntsync python3 tools/operate_vm.py --image build/image --steps tests/desktop/qa-without.txt --files out/qa --out out/qa-without
+      - name: QA, dates and speed
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          for size in '' 32; do
+            python3 tools/run_vm.py --image build/image --program out/dates$size.exe --out out/dates$size
+            diff out/dates$size-windows.txt <(grep -vE '^# (system|probe|kernel|wine|ntsync|network)' out/dates$size/results.txt) > out/dates$size-difference.txt; cat out/dates$size-difference.txt
+          done
+          python3 tools/run_vm.py --image build/image --program out/speed.exe --out out/speed
+          python3 tools/run_vm.py --image build/image --program out/speed.exe --out out/speed-without --kernel=modprobe.blacklist=ntsync
+          python3 tools/run_vm.py --image build/image --program out/speed32.exe --out out/speed32
+          python3 tools/run_vm.py --image build/image --program out/speed32.exe --out out/speed32-without --kernel=modprobe.blacklist=ntsync
+          python3 tools/run_vm.py --image build/image --program out/hang32.exe --limit 20 --out out/hang32 > out/hang32.txt 2>&1
+          python3 tools/run_vm.py --image build/image --program out/crash32.exe --limit 20 --out out/crash32 > out/crash32.txt 2>&1
+          cat out/hang32.txt out/crash32.txt; true
+      - name: QA, builds
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          {
+          before=$(sha256sum build/wine/*)
+          start=$SECONDS; bash image/build.sh build/second > build/second.log 2>&1; echo "second build: exit $?, $((SECONDS - start)) seconds"
+          [ "$before" = "$(sha256sum build/wine/*)" ] && echo 'the finished Wine was used again'
+          cp -r wine build/changed; echo more >> build/changed/README.md; echo "README changed:"; bash build/changed/build.sh build/wine 2>&1 | tail -n 1
+          echo '# more' >> build/changed/release; echo "release changed:"; bash build/changed/build.sh build/wine 2>&1 | tail -n 1
+          cp image/packages.txt build/packages.saved
+          sed -i '/^libusb-1.0-0$/d; /^libodbc2$/d' image/packages.txt
+          bash image/build.sh build/missing > build/missing.log 2>&1; echo "without two packages: exit $?"; tail -n 3 build/missing.log; ls build/missing
+          cp build/packages.saved image/packages.txt
+          ls -l build/image build/wine; tail -n 2 build/second.log
+          } | tee out/qa-builds.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with:

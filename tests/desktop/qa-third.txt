@@ -1,0 +1,9 @@
+# QA of FSD 005: the third start. Settings again, then switching off while the desktop is coming back.
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+run . /run/job/files/qa.sh; for k in k1 k3 k5 k6; do echo $k; get_value 'HKCU\Software\QA' $k || echo QA-PROBLEM; done
+run journalctl --no-pager -b -1 -p warning | tail -20; journalctl --no-pager -k | grep -iE 'recovery|orphan|ext4.*error' || true
+run . /run/job/files/qa.sh; ten; pkill -9 -x wineserver
+power-button
+mark
+off 20
+measure off just after wineserver ended

@@ -12,6 +12,7 @@ import argparse
 import base64
 import binascii
 import json
+import os
 import pathlib
 import re
 import socket
@@ -327,7 +328,7 @@ def operate(steps, command, out, size):
 
 def machine_command(image, job, out, size, disk=None):
     def command(control, commands):
-        return run_vm.hardware(image, job, out, disk=disk) + [
+        return run_vm.hardware(image, job, out, os.environ.get("QA_KERNEL", ""), disk=disk) + [
             "-device", "virtio-vga,xres=%d,yres=%d" % size, "-device", "virtio-tablet-pci", "-device", "virtio-keyboard-pci",
             "-serial", "tcp:127.0.0.1:%d" % commands, "-qmp", "tcp:127.0.0.1:%d" % control]
     return command

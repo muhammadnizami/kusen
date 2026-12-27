@@ -1,0 +1,34 @@
+# QA of FSD 005, R7: the desktop on a machine without NTSYNC. Icons: hang 52, n32 156, n64 260.
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+run test ! -e /dev/ntsync && cat /proc/cmdline
+run . /run/job/files/qa.sh; for n in hang n32; do cp $F/window32.exe $D/$n.exe; done; cp $F/window.exe $D/n64.exe
+wait 2
+double-click 50 156
+until 15 . /run/job/files/qa.sh; W '^Test: n32$'
+run . /run/job/files/qa.sh; place n32 700 60
+double-click 50 260
+until 15 . /run/job/files/qa.sh; W '^Test: n64$'
+run . /run/job/files/qa.sh; place n64 700 420
+double-click 50 52
+until 15 . /run/job/files/qa.sh; W '^Test: hang$'
+run . /run/job/files/qa.sh; place hang 200 100
+wait 5
+picture without-open
+run . /run/job/files/qa.sh; sync_files n32 n64; snap; pkill -9 -x wineserver
+mark
+until 10 . /run/job/files/qa.sh; back
+measure back without ntsync
+wait 2
+run . /run/job/files/qa.sh; clean || echo QA-PROBLEM
+double-click 50 156
+until 15 . /run/job/files/qa.sh; W '^Test: n32$'
+picture without-back
+run . /run/job/files/qa.sh; snap; pkill -9 Xorg
+until 30 . /run/job/files/qa.sh; back
+wait 3
+run . /run/job/files/qa.sh; clean || echo QA-PROBLEM
+run . /run/job/files/qa.sh; bg $F/window32.exe hang; ten
+power-button
+mark
+off 20
+measure off without ntsync

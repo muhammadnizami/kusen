@@ -1,0 +1,15 @@
+# QA of FSD 005: the second start from the same disk. A program at once, then switching off with programs that hang.
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+double-click 50 156
+until 15 . /run/job/files/qa.sh; W '^Test: n32$'
+measure from power-on to the first program
+run . /run/job/files/qa.sh; place n32 700 60; show; test $(pgrep -cx wineserver) = 1
+run . /run/job/files/qa.sh; get_value 'HKCU\Software\QA' k1 && get_value 'HKLM\Software\QA' k1 && get_value 'HKCU\Software\QA' k3 && get_value 'HKCU\Software\QA' k5 || echo QA-PROBLEM
+run . /run/job/files/qa.sh; bg $F/window.exe hang; bg $F/window32.exe hang; sleep 7; W '^Test: hang$' | wc -l; cat /home/user/.wine/drive_c/test-record.txt | tail -4
+expect hangs now
+picture second-hanging
+run . /run/job/files/qa.sh; win 'C:\windows\syswow64\reg.exe' add 'HKCU\Software\QA' /v k6 /d yes /f
+power-button
+mark
+off 20
+measure off with two hanging programs

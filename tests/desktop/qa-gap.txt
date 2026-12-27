@@ -1,0 +1,26 @@
+# QA of FSD 005: a program started in the moment without wineserver, and a wineserver that hangs instead of ending.
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+run . /run/job/files/qa.sh; cp $F/window32.exe $D/n32.exe; cp $F/window.exe $D/n64.exe
+wait 2
+run . /run/job/files/qa.sh; for d in 0 0.05 0.1; do echo "== $d"; gap $d; done; true
+run . /run/job/files/qa.sh; for d in 0.2 0.3 0.5; do echo "== $d"; gap $d; done; true
+picture gap-after
+run . /run/job/files/qa.sh; show; pkill -9 -f 'n64[.]exe'; true
+wait 2
+double-click 50 52
+until 15 . /run/job/files/qa.sh; W '^Test: n32$'
+run . /run/job/files/qa.sh; place n32 700 60
+run pkill -STOP -x wineserver
+wait 15
+double-click 50 156
+wait 5
+picture gap-frozen
+run . /run/job/files/qa.sh; show
+run pkill -CONT -x wineserver
+until 10 . /run/job/files/qa.sh; W '^Test: n64$'
+picture gap-continued
+run pkill -STOP -x wineserver
+power-button
+mark
+off 20
+measure off with a frozen wineserver

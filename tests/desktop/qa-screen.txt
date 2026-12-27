@@ -1,0 +1,48 @@
+# QA of FSD 005: settings and leftovers after crashes, and switching off with ten programs. Icons: hang 52, n32 156, n64 260.
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+run . /run/job/files/qa.sh; for n in hang n32; do cp $F/window32.exe $D/$n.exe; done; cp $F/window.exe $D/n64.exe
+wait 2
+double-click 50 156
+until 15 . /run/job/files/qa.sh; W '^Test: n32$'
+run . /run/job/files/qa.sh; place n32 700 60
+double-click 50 260
+until 15 . /run/job/files/qa.sh; W '^Test: n64$'
+run . /run/job/files/qa.sh; place n64 700 420
+double-click 50 52
+until 15 . /run/job/files/qa.sh; W '^Test: hang$'
+wait 5
+run . /run/job/files/qa.sh; snap; set_value 'HKCU\Software\QA' k1; set_value 'HKLM\Software\QA' k1; pkill -9 Xorg
+mark
+until 30 . /run/job/files/qa.sh; back
+measure back after the screen ended with three programs open
+wait 3
+run . /run/job/files/qa.sh; clean || echo QA-PROBLEM
+run . /run/job/files/qa.sh; get_value 'HKCU\Software\QA' k1 && get_value 'HKLM\Software\QA' k1 || echo QA-PROBLEM
+picture screen-back
+# The screen ends twice.
+run . /run/job/files/qa.sh; snap; a=$(pgrep Xorg); pkill -9 Xorg; for _ in $(seq 100); do b=$(pgrep Xorg) && [ "$a" != "$b" ] && break; sleep 0.05; done; sleep 0.5; pkill -9 Xorg
+until 30 . /run/job/files/qa.sh; back
+wait 3
+run . /run/job/files/qa.sh; clean || echo QA-PROBLEM
+# The screen and wineserver end together.
+run . /run/job/files/qa.sh; snap; pkill -9 -x 'Xorg|wineserver'
+until 30 . /run/job/files/qa.sh; back
+wait 3
+run . /run/job/files/qa.sh; clean || echo QA-PROBLEM
+double-click 50 260
+until 15 . /run/job/files/qa.sh; W '^Test: n64$'
+run . /run/job/files/qa.sh; place n64 700 420
+# The desktop ends. Programs stay.
+run . /run/job/files/qa.sh; pgrep -f 'desktop[.]exe' > /run/old; set_value 'HKCU\Software\QA' k3; pkill -9 -f 'desktop[.]exe'
+until 10 . /run/job/files/qa.sh; back
+run . /run/job/files/qa.sh; W '^Test: n64$' && get_value 'HKCU\Software\QA' k3 && show && test $(pgrep -cx wineserver) = 1 || echo QA-PROBLEM
+# Not promised: a setting changed just before wineserver itself ends.
+run . /run/job/files/qa.sh; snap; set_value 'HKCU\Software\QA' k4; pkill -9 -x wineserver; wait_back; get_value 'HKCU\Software\QA' k4 || echo 'k4 IS LOST'; get_value 'HKCU\Software\QA' k1 || echo 'k1 IS LOST'; get_value 'HKCU\Software\QA' k3 || echo 'k3 IS LOST' || echo QA-PROBLEM
+wait 2
+run . /run/job/files/qa.sh; ten
+picture screen-ten
+run . /run/job/files/qa.sh; show; set_value 'HKCU\Software\QA' k5
+power-button
+mark
+off 20
+measure off with ten programs open
