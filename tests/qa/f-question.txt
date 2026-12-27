@@ -1,0 +1,7 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+wait 2
+run q=/run/job/files/q; bash $q open hang; bash $q mv hang 300 200; bash $q c 400 300; sleep 6; bash $q c 762 187; sleep 11
+picture question
+run (sleep 0.3; pkill -9 -f 'desktop[.]exe'; pkill -9 -x openbox) & true
+power-button
+off 20

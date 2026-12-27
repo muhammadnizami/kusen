@@ -1,0 +1,4 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+wait 2
+run systemctl --no-block reboot
+off 30

@@ -1,0 +1,46 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+wait 2
+run q=/run/job/files/q; bash $q open one; bash $q mv one 300 200
+click 741 187
+click 1218 15
+wait 0.6
+click 90 784
+wait 0.4
+double-click 640 15
+wait 0.4
+run q=/run/job/files/q; bash $q t one; bash $q mv one 300 200; sleep 0.4
+click 741 187
+click 1218 15
+wait 0.6
+click 90 784
+wait 0.4
+double-click 640 15
+wait 0.4
+run q=/run/job/files/q; bash $q t one; bash $q mv one 300 200; sleep 0.4
+click 741 187
+click 1218 15
+wait 0.6
+click 90 784
+wait 0.4
+double-click 640 15
+wait 0.4
+run q=/run/job/files/q; bash $q t one; bash $q mv one 300 200; sleep 0.4
+click 741 187
+click 1218 15
+wait 0.6
+click 90 784
+wait 0.4
+double-click 640 15
+wait 0.4
+run q=/run/job/files/q; bash $q t one; bash $q mv one 300 200; sleep 0.4
+run q=/run/job/files/q; bash $q put whole; bash $q kill one
+double-click 50 52
+wait 3
+click 1241 15
+wait 1.5
+run q=/run/job/files/q; echo STARTED FROM ICON, restored; bash $q t whole
+picture whole-icon
+run q=/run/job/files/q; bash $q size 1920x1080; bash $q kill whole; bash $q open hang; bash $q mv hang 1400 850; sleep 3; bash $q c 1600 900; sleep 5.5; bash $q size 1280x800; bash $q s; bash $q drag 1250 782 700 300; sleep 1; echo DRAGGED BACK; bash $q s
+picture hang-dragged
+power-button
+off 20

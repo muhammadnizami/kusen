@@ -1,0 +1,52 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+wait 2
+run q=/run/job/files/q; (bash $q open one two three &); sleep 0.4; pkill -9 -x wineserver; sleep 8; echo KILLED DURING STARTS
+run q=/run/job/files/q; old=$(pgrep -f 'desktop[.]exe' | head -1); pkill -9 -x wineserver; sleep 0.5; pkill -9 -x wineserver; pkill -9 -x Xorg; bash $q back 'exact sequence 0' $old; ps -eo pid,etimes,stat,wchan:20,args | grep '[.]exe' | grep -v system32 | cut -c1-120
+wait 3
+run q=/run/job/files/q; (bash $q open one two three &); sleep 0.4; pkill -9 -x wineserver; sleep 8; echo KILLED DURING STARTS
+run q=/run/job/files/q; old=$(pgrep -f 'desktop[.]exe' | head -1); pkill -9 -x wineserver; sleep 0.5; pkill -9 -x wineserver; pkill -9 -x Xorg; bash $q back 'exact sequence 1' $old; ps -eo pid,etimes,stat,wchan:20,args | grep '[.]exe' | grep -v system32 | cut -c1-120
+wait 3
+run q=/run/job/files/q; (bash $q open one two three &); sleep 0.4; pkill -9 -x wineserver; sleep 8; echo KILLED DURING STARTS
+run q=/run/job/files/q; old=$(pgrep -f 'desktop[.]exe' | head -1); pkill -9 -x wineserver; sleep 0.5; pkill -9 -x wineserver; pkill -9 -x Xorg; bash $q back 'exact sequence 2' $old; ps -eo pid,etimes,stat,wchan:20,args | grep '[.]exe' | grep -v system32 | cut -c1-120
+wait 3
+run q=/run/job/files/q; (bash $q open one two three &); sleep 0.4; pkill -9 -x wineserver; sleep 8; echo KILLED DURING STARTS
+run q=/run/job/files/q; old=$(pgrep -f 'desktop[.]exe' | head -1); pkill -9 -x wineserver; sleep 0.5; pkill -9 -x wineserver; pkill -9 -x Xorg; bash $q back 'exact sequence 3' $old; ps -eo pid,etimes,stat,wchan:20,args | grep '[.]exe' | grep -v system32 | cut -c1-120
+wait 3
+run q=/run/job/files/q; (bash $q open one two three &); sleep 0.4; pkill -9 -x wineserver; sleep 8; echo KILLED DURING STARTS
+run q=/run/job/files/q; old=$(pgrep -f 'desktop[.]exe' | head -1); pkill -9 -x wineserver; sleep 0.5; pkill -9 -x wineserver; pkill -9 -x Xorg; bash $q back 'exact sequence 4' $old; ps -eo pid,etimes,stat,wchan:20,args | grep '[.]exe' | grep -v system32 | cut -c1-120
+wait 3
+run q=/run/job/files/q; old=$(pgrep -f 'desktop[.]exe' | head -1); pkill -9 -x wineserver; sleep 0.1; pkill -9 -x Xorg; bash $q back 'Xorg 0.1 s after wineserver' $old; ps -eo pid,etimes,stat,wchan:20,args | grep '[.]exe' | grep -v system32 | cut -c1-120
+wait 3
+run q=/run/job/files/q; old=$(pgrep -f 'desktop[.]exe' | head -1); pkill -9 -x wineserver; sleep 0.2; pkill -9 -x Xorg; bash $q back 'Xorg 0.2 s after wineserver' $old; ps -eo pid,etimes,stat,wchan:20,args | grep '[.]exe' | grep -v system32 | cut -c1-120
+wait 3
+run q=/run/job/files/q; old=$(pgrep -f 'desktop[.]exe' | head -1); pkill -9 -x wineserver; sleep 0.3; pkill -9 -x Xorg; bash $q back 'Xorg 0.3 s after wineserver' $old; ps -eo pid,etimes,stat,wchan:20,args | grep '[.]exe' | grep -v system32 | cut -c1-120
+wait 3
+run q=/run/job/files/q; old=$(pgrep -f 'desktop[.]exe' | head -1); pkill -9 -x wineserver; sleep 0.4; pkill -9 -x Xorg; bash $q back 'Xorg 0.4 s after wineserver' $old; ps -eo pid,etimes,stat,wchan:20,args | grep '[.]exe' | grep -v system32 | cut -c1-120
+wait 3
+run q=/run/job/files/q; old=$(pgrep -f 'desktop[.]exe' | head -1); pkill -9 -x wineserver; sleep 0.5; pkill -9 -x Xorg; bash $q back 'Xorg 0.5 s after wineserver' $old; ps -eo pid,etimes,stat,wchan:20,args | grep '[.]exe' | grep -v system32 | cut -c1-120
+wait 3
+run q=/run/job/files/q; old=$(pgrep -f 'desktop[.]exe' | head -1); pkill -9 -x wineserver; sleep 0.6; pkill -9 -x Xorg; bash $q back 'Xorg 0.6 s after wineserver' $old; ps -eo pid,etimes,stat,wchan:20,args | grep '[.]exe' | grep -v system32 | cut -c1-120
+wait 3
+run q=/run/job/files/q; old=$(pgrep -f 'desktop[.]exe' | head -1); pkill -9 -x wineserver; sleep 0.7; pkill -9 -x Xorg; bash $q back 'Xorg 0.7 s after wineserver' $old; ps -eo pid,etimes,stat,wchan:20,args | grep '[.]exe' | grep -v system32 | cut -c1-120
+wait 3
+run q=/run/job/files/q; old=$(pgrep -f 'desktop[.]exe' | head -1); pkill -9 -x wineserver; sleep 0.8; pkill -9 -x Xorg; bash $q back 'Xorg 0.8 s after wineserver' $old; ps -eo pid,etimes,stat,wchan:20,args | grep '[.]exe' | grep -v system32 | cut -c1-120
+wait 3
+run q=/run/job/files/q; old=$(pgrep -f 'desktop[.]exe' | head -1); pkill -9 -x wineserver; sleep 0.9; pkill -9 -x Xorg; bash $q back 'Xorg 0.9 s after wineserver' $old; ps -eo pid,etimes,stat,wchan:20,args | grep '[.]exe' | grep -v system32 | cut -c1-120
+wait 3
+run q=/run/job/files/q; old=$(pgrep -f 'desktop[.]exe' | head -1); pkill -9 -x wineserver; sleep 1.0; pkill -9 -x Xorg; bash $q back 'Xorg 1.0 s after wineserver' $old; ps -eo pid,etimes,stat,wchan:20,args | grep '[.]exe' | grep -v system32 | cut -c1-120
+wait 3
+run q=/run/job/files/q; old=$(pgrep -f 'desktop[.]exe' | head -1); pkill -9 -x wineserver; sleep 1.2; pkill -9 -x Xorg; bash $q back 'Xorg 1.2 s after wineserver' $old; ps -eo pid,etimes,stat,wchan:20,args | grep '[.]exe' | grep -v system32 | cut -c1-120
+wait 3
+run q=/run/job/files/q; old=$(pgrep -f 'desktop[.]exe' | head -1); pkill -9 -x wineserver; sleep 1.5; pkill -9 -x Xorg; bash $q back 'Xorg 1.5 s after wineserver' $old; ps -eo pid,etimes,stat,wchan:20,args | grep '[.]exe' | grep -v system32 | cut -c1-120
+wait 3
+run q=/run/job/files/q; old=$(pgrep -f 'desktop[.]exe' | head -1); pkill -9 -f 'desktop[.]exe'; sleep 0.1; pkill -9 -x Xorg; bash $q back 'Xorg 0.1 s after the desktop' $old; ps -eo pid,etimes,stat,wchan:20,args | grep '[.]exe' | grep -v system32 | cut -c1-120
+wait 3
+run q=/run/job/files/q; old=$(pgrep -f 'desktop[.]exe' | head -1); pkill -9 -f 'desktop[.]exe'; sleep 0.3; pkill -9 -x Xorg; bash $q back 'Xorg 0.3 s after the desktop' $old; ps -eo pid,etimes,stat,wchan:20,args | grep '[.]exe' | grep -v system32 | cut -c1-120
+wait 3
+run q=/run/job/files/q; old=$(pgrep -f 'desktop[.]exe' | head -1); pkill -9 -f 'desktop[.]exe'; sleep 0.5; pkill -9 -x Xorg; bash $q back 'Xorg 0.5 s after the desktop' $old; ps -eo pid,etimes,stat,wchan:20,args | grep '[.]exe' | grep -v system32 | cut -c1-120
+wait 3
+run q=/run/job/files/q; old=$(pgrep -f 'desktop[.]exe' | head -1); pkill -9 -f 'desktop[.]exe'; sleep 0.7; pkill -9 -x Xorg; bash $q back 'Xorg 0.7 s after the desktop' $old; ps -eo pid,etimes,stat,wchan:20,args | grep '[.]exe' | grep -v system32 | cut -c1-120
+wait 3
+run journalctl --no-pager -o short-precise -u desktop -u wine -u screen | tail -60
+power-button
+off 20
