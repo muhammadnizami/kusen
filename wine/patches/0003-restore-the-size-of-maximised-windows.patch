@@ -1,21 +1,24 @@
-Restore the size of maximised windows.
+Restore the size and place of maximised windows.
 
-openbox first says that a window is no longer maximised, and only then where it
-is now. Wine acted on the first message and took the full size for the old one,
-so the window never got its own size back.
+When a window was no longer maximised, Wine took the place that openbox reported
+at that moment for the normal one. openbox tells the new state before the new
+place, and after a while minimised or a restart it does not know the place at
+all. Wine remembers it itself, so it now uses that.
 
 Work item: https://github.com/muhammadnizami/kusen/issues/32
 Specification: FSD 002, R18
 Test: C14 in tests/desktop/use.txt
 
---- a/dlls/winex11.drv/window.c
-+++ b/dlls/winex11.drv/window.c
-@@ -1723,6 +1723,8 @@
-         }
-         if (!(new_style & WS_MAXIMIZE) && (old_style & WS_MAXIMIZE))
+--- a/dlls/win32u/message.c
++++ b/dlls/win32u/message.c
+@@ -2235,7 +2235,9 @@
+         switch (state_cmd)
          {
-+            /* openbox tells the new state before the new position, so wait for the position */
-+            if (EqualRect( &data->current_state.rect, &data->rects.visible )) return 0;
-             TRACE( "window %p/%lx is no longer maximized\n", data->hwnd, data->whole_window );
-             return SC_RESTORE;
-         }
+         case SC_RESTORE:
+-            NtUserSetInternalWindowPos( hwnd, SW_SHOW, &window_rect, NULL );
++            /* a maximized window keeps its own normal place, openbox may not know it (yet) */
++            if (!(get_window_long( hwnd, GWL_STYLE ) & WS_MAXIMIZE))
++                NtUserSetInternalWindowPos( hwnd, SW_SHOW, &window_rect, NULL );
+             /* fallthrough */
+         default:
+             send_message( hwnd, WM_SYSCOMMAND, state_cmd, 0 );

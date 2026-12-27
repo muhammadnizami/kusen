@@ -42,7 +42,7 @@ jobs:
           path: build/wine
           key: wine-${{ hashFiles('wine/**', '!wine/**/*.md') }}
           fail-on-cache-miss: true
-      - run: apt-get update -q && apt-get install -yq --no-install-recommends ca-certificates e2fsprogs gcc-mingw-w64-x86-64 gpg mmdebstrap python3 qemu-system-x86 rustup
+      - run: apt-get update -q && apt-get install -yq --no-install-recommends ca-certificates e2fsprogs gcc-mingw-w64-x86-64 gpg mmdebstrap python3 python3-pil qemu-system-x86 rustup
       - run: |
           bash image/build.sh build/image > build/log
           cp desktop/rust-toolchain.toml tests/conformance/

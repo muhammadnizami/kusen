@@ -194,6 +194,20 @@ fn title(window: Handle) -> String {
     String::from_utf16_lossy(&text[..length as usize])
 }
 
+/// Follows the size of the screen. Wine does not send WM_DISPLAYCHANGE when Linux changes it.
+fn follow_the_screen(desktop: Handle) {
+    let (width, height) = desktop_size();
+    let mut at = Rect::default();
+    unsafe {
+        if GetWindowRect(desktop, &mut at) != 0 && (at.right - at.left, at.bottom - at.top) != (width, height) {
+            SetWindowPos(desktop, HWND_BOTTOM, 0, 0, width, height, SWP_NOACTIVATE);
+            InvalidateRect(desktop, null(), 0);
+            // So that the next look finds a change and moves the strip.
+            with(|state| state.minimised.iter_mut().for_each(|entry| entry.title.clear()));
+        }
+    }
+}
+
 /// Shows minimised windows in the strip, and brings back windows nobody can reach.
 fn look_at_windows() {
     let screen = screen();
@@ -355,6 +369,7 @@ unsafe extern "system" fn desktop_procedure(window: Handle, message: u32, wide: 
             if look_at_folder() {
                 InvalidateRect(window, null(), 0);
             }
+            follow_the_screen(window);
             look_at_windows();
             free_the_mouse();
         }
@@ -379,12 +394,6 @@ unsafe extern "system" fn desktop_procedure(window: Handle, message: u32, wide: 
             }
             _ => {}
         },
-        WM_DISPLAYCHANGE => {
-            let (width, height) = desktop_size();
-            SetWindowPos(window, HWND_BOTTOM, 0, 0, width, height, SWP_NOACTIVATE);
-            InvalidateRect(window, null(), 0);
-            with(|state| state.minimised.clear()); // so that the strip moves at the next look
-        }
         // The desktop stays behind everything, and Alt+F4 does not close it.
         WM_WINDOWPOSCHANGING => (*(long as *mut WindowPosition)).insert_after = HWND_BOTTOM,
         WM_CLOSE => {}

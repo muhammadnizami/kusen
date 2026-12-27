@@ -28,6 +28,7 @@ def answer_commands():
         status = 0 if command != "false" and not (command.startswith("third") and count % 3) else 1
         answer = command[5:] + "\nEND 0\n" if command.startswith("echo ") else "answer to " + command
         if command == "late": line.write(b"999 0 b2xk .\n"); status = 1
+        if command == "no full stop": line.write(("%s 0 b2s= ,\n" % number).encode()); continue
         if command == "cut off": line.write(("%s 0 \n" % number).encode()); continue
         line.write(("%s %d %s .\n" % (number, status, base64.b64encode(answer.encode()).decode())).encode())
 threading.Thread(target=answer_commands, daemon=True).start()
@@ -48,7 +49,7 @@ for sent in line:
         line.write(b'{"error": {"desc": "no such key"}}\n'); continue
     line.write(b'{"return": {}}\n')
     if name == "system_powerdown" and "stays-on" not in sys.argv:
-        if "restarts" not in sys.argv: open(os.path.join(os.path.dirname(sys.argv[3]), "console.log"), "a").write("[ 9.1] reboot: Power down\r\n")
+        if "says-nothing" not in sys.argv: open(os.path.join(os.path.dirname(sys.argv[3]), "console.log"), "a").write("[ 9.1] reboot: %s\r\n" % ("Restarting system" if "restarts" in sys.argv else "Power down"))
         os._exit(3 if "ends-badly" in sys.argv else 0)
 '''
 
@@ -105,6 +106,7 @@ class Operate(unittest.TestCase):
         self.fails("run echo END 0\nrun false", "line 2: run false", "failed")
         self.fails("run late", "run late", "failed")
         self.fails("run cut off", "run cut off", "cannot be read")
+        self.fails("run no full stop", "run no full stop", "cannot be read")
 
     def fails(self, steps, step, reason, *options):
         start = time.time()
@@ -137,6 +139,7 @@ class Operate(unittest.TestCase):
         self.fails("power-button\noff 1", "off 1", "still on", "stays-on")
         self.fails("power-button\noff 5", "off 5", "ended with an error", "ends-badly")
         self.fails("power-button\noff 5", "off 5", "did not switch itself off", "restarts")
+        self.fails("power-button\noff 5", "off 5", "did not switch itself off", "says-nothing")
 
     def test_a_machine_that_stops_too_early(self):
         self.fails("power-button\nwait 1\npicture x", "picture x", "machine has stopped")

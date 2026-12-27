@@ -96,6 +96,7 @@ SECRETS = {
     "session token": r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.",
     "authorization header": r"(?i)authorization[\"']?\]?\s*[:=]\s*[\"']?"
                             r"(?:(?:digest|hawk|aws4-hmac-sha256)\s+\w+=[^\s$<{]{4,}"
+                            r"|aws\s+\w{8,}:[A-Za-z0-9+/=]{12,}"
                             r"|(?:bearer|basic|negotiate|ntlm|token|apikey)\s+[A-Za-z0-9+/=_.~-]{12,})",
     "password in a web address": r"://[^\s/:@]{0,64}:(?![$<{%])[^\s/:@]{4,}@",
     "password in quotes": r"(?i)" + PASSWORD + TYPE + IS + BEFORE_QUOTE + r"[\"'](?!your[_-]|[$%])[^\"'\s<>{}]{8,}[\"']",
