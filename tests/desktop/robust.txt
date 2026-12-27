@@ -38,7 +38,8 @@ run cp /run/job/files/giant.exe /home/user/Desktop/
 wait 10
 run pgrep -f 'desktop[.]exe' | diff /run/desktop - && rm /home/user/Desktop/giant.exe
 
-# R3 and R6: links made on Windows. args.lnk opens an editor with a file name, dead.lnk leads nowhere.
+# R19: links made on Windows. args.lnk opens an editor with a file name, dead.lnk was made for a file that
+# never existed, and gone.lnk for one that did.
 run cp /run/job/files/*.lnk /home/user/Desktop/; ls /home/user/Desktop
 wait 2
 picture robust-links
@@ -53,6 +54,12 @@ wait 1
 picture robust-dead-link
 run runuser -u user -- env HOME=/home/user DISPLAY=:0 WINEDEBUG=-all wine /run/job/files/look.exe | tr -d '\r'
 expect dead.lnk cannot start.
+expect The link is damaged, or does not lead to a file.
+keys ret
+double-click 50 260
+until 10 . /etc/os-release; env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
+run runuser -u user -- env HOME=/home/user DISPLAY=:0 WINEDEBUG=-all wine /run/job/files/look.exe | tr -d '\r'
+expect gone.lnk cannot start.
 expect It is a link to a file that does not exist:
 keys ret
 run rm /home/user/Desktop/*.lnk

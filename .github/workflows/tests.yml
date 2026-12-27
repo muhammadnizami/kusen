@@ -89,7 +89,8 @@ jobs:
         shell: powershell
         run: |
           $shell = New-Object -ComObject WScript.Shell
-          foreach ($link in @(('args', 'C:\windows\system32\notepad.exe', 'C:\linked.txt'), ('dead', 'C:\nothing\here.exe', ''))) {
+          New-Item -ItemType Directory C:\gone | Out-Null; Copy-Item out\window.exe C:\gone\here.exe
+          foreach ($link in @(('gone', 'C:\gone\here.exe', ''), ('args', 'C:\windows\system32\notepad.exe', 'C:\linked.txt'), ('dead', 'C:\nothing\here.exe', ''))) {
             $made = $shell.CreateShortcut("$pwd\out\$($link[0]).lnk"); $made.TargetPath = $link[1]; $made.Arguments = $link[2]; $made.Save()
           }
       - uses: actions/upload-artifact@v7
@@ -128,8 +129,8 @@ jobs:
           apt-get install -yq --no-install-recommends linux-libc-dev/trixie-backports
           cp -r wine build/checksum && sed -i 's/^SHA256=c/SHA256=d/' build/checksum/release
           refuses checksum 'wine-.*[.]tar[.]xz has another checksum'
-          cp -r wine build/patch && sed 's/tfTimeFields/changed/' wine/patches/0001-*.patch > build/patch/patches/0002-wrong.patch
-          refuses patch '0002-wrong.patch does not fit'
+          cp -r wine build/patch && sed 's/tfTimeFields/changed/' wine/patches/0001-*.patch > build/patch/patches/0009-wrong.patch
+          refuses patch '0009-wrong.patch does not fit'
           cp -r wine build/moved && sed -i 's/^@@ -167,7 +167,7 @@/@@ -160,7 +160,7 @@/' build/moved/patches/0001-*.patch
           refuses moved '0001-refuse-29-february-in-other-years.patch does not fit'
           mv /usr/lib/x86_64-linux-gnu/libodbc.so build/ && cp -r wine build/odbc

@@ -2,7 +2,7 @@
 //! tests (FSD 002, R13 to R16). Written from Microsoft's public documentation.
 //!
 //! The name of the file says what it does, so that a double-click can start each kind:
-//! normal, hang, crash, full-crash, without-title, forbidden, outside, edge or tool.
+//! normal, hang, crash, full-crash, without-title, forbidden, outside, edge, tool or whole.
 #![allow(non_snake_case)]
 #![windows_subsystem = "windows"] // no console window in front of it
 
@@ -124,6 +124,7 @@ fn main() {
         let (style, width, height) = match mode.as_str() {
             "full-crash" => (0x9000_0000, 1280, 800),
             "without-title" => (0x900A_0000, 480, 320),
+            "whole" => (0x11CF_0000, 480, 320), // maximised from the start
             _ => (0x10CF_0000, 480, 320),
         };
         let extended_style = if mode == "tool" { 0x80 } else { 0 };

@@ -1,6 +1,6 @@
 # FSD 002, checks C1 to C5 and C7 to C14, at 1280 x 800. The icons are sorted by name:
 # broken 52, crash 156, edge 260, forbidden 364, hang 468, normal 572, outside 676 (pixels from the top),
-# and in the second column tool 52, without-library 156. check_pictures.py compares the pictures afterwards.
+# and in the second column tool 52, whole 156, without-library 260. check_pictures.py compares the pictures afterwards.
 
 # C1: nobody touches the machine.
 until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
@@ -18,7 +18,7 @@ run rm /home/user/Desktop/normal.exe
 wait 2
 picture C2-icon-gone
 
-run cd /home/user/Desktop; for n in crash edge forbidden hang normal outside tool; do cp /run/job/files/window.exe $n.exe; done; echo "This is a text file" > broken.exe; LC_ALL=C sed "s/kernel32\.dll/missing0.dll/Ig" normal.exe > without-library.exe; cmp -s normal.exe without-library.exe && exit 1; chown user *; sha256sum * > /run/before; cat /run/before
+run cd /home/user/Desktop; for n in crash edge forbidden hang normal outside tool whole; do cp /run/job/files/window.exe $n.exe; done; echo "This is a text file" > broken.exe; LC_ALL=C sed "s/kernel32\.dll/missing0.dll/Ig" normal.exe > without-library.exe; cmp -s normal.exe without-library.exe && exit 1; chown user *; sha256sum * > /run/before; cat /run/before
 wait 2
 
 # C3: start with the mouse, then move, resize, minimise, restore and close.
@@ -47,8 +47,9 @@ expect Geometry: 572x286
 picture C3-resized
 # R18: maximise with the button, and back with a double-click on the title bar.
 click 1041 287
-until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 <= 10 && $8 >= 1260 && $10 >= 730)} END {exit !good}'
+until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 <= 10 && $6 <= 60 && $8 >= 1260 && $10 >= 730)} END {exit !good}'
 wait 1
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 <= 10 && $6 <= 60 && $8 >= 1260 && $10 >= 730)} END {exit !good}'
 picture C14-maximised
 double-click 640 15
 until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 == 505 && $6 == 330 && $8 == 572 && $10 == 286)} END {exit !good}'
@@ -104,7 +105,7 @@ keys ret
 until 5 . /etc/os-release; ! env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
 
 # C5 again: a program that needs a library that is not there.
-double-click 150 156
+double-click 150 260
 until 10 . /etc/os-release; env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
 wait 1
 picture C5-missing-library
@@ -148,20 +149,29 @@ until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: forbidden$'
 double-click 50 676
 wait 3
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: outside$' getwindowgeometry
-# Inside 1280 x 800. The title bar is the 30 pixels above.
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: outside$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 >= 0 && $6 >= 30 && $4 + $8 <= 1280 && $6 <= 780)} END {exit !good}'
+# Inside 1280 x 800. xdotool counts the edge twice: it says 5 pixels too much to the right and 30 too much
+# down. So 60 is the title bar at the very top. A small tool window draws its own title bar.
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: outside$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 >= 10 && $6 >= 60 && $4 + $8 <= 1280 && $6 <= 800)} END {exit !good}'
 picture C12-outside
 # One that opens with its close button outside, and a small tool window.
 double-click 50 260
 wait 3
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: edge$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 >= 0 && $6 >= 30 && $4 + $8 <= 1280 && $6 <= 780)} END {exit !good}'
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: edge$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 >= 10 && $6 >= 60 && $4 + $8 <= 1280 && $6 <= 800)} END {exit !good}'
 picture C12-edge
 keys alt+f4
 until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: edge$'
 double-click 150 52
 wait 3
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: tool$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 >= 0 && $6 >= 30 && $4 + $8 <= 1280 && $6 <= 780)} END {exit !good}'
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: tool$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 >= 0 && $6 >= 0 && $4 + $8 <= 1280 && $6 <= 760)} END {exit !good}'
 run pkill -f 'Desktop.tool[.]exe'
+# C14: a program that opens maximised.
+double-click 150 156
+until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: whole$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 <= 10 && $6 <= 60 && $8 >= 1260 && $10 >= 730)} END {exit !good}'
+wait 1
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: whole$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 <= 10 && $6 <= 60 && $8 >= 1260 && $10 >= 730)} END {exit !good}'
+picture C14-opens-maximised
+keys alt+f4
+until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: whole$'
 
 # C14: Alt+Tab goes to the window that was used before.
 click 600 600

@@ -14,7 +14,7 @@ A free operating system that runs Windows programs. It combines the Linux kernel
 
 | Folder | Purpose |
 |---|---|
-| `branding/` | The name and logo, in one file, so a fork can rename the system with one edit |
+| `branding/` | The name and web address, in one file, so a fork can rename the system with one edit. The places for a logo and a short description are not used yet |
 | `desktop/` | The desktop, an ordinary Windows program written in Rust |
 | `image/` | Builds the system image, for now only a test image |
 | `tests/conformance/` | The probe, a program that reports how Windows functions behave |

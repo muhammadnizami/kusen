@@ -1,0 +1,22 @@
+Keep maximised windows maximised.
+
+While a window was maximised, Wine told the window manager that it cannot be
+resized. openbox then undid the maximising at once. The window kept the full
+size but stayed where it was, with its buttons outside the screen.
+
+Work item: https://github.com/muhammadnizami/kusen/issues/32
+Specification: FSD 002, R18
+Test: C14 in tests/desktop/use.txt
+
+--- a/dlls/winex11.drv/window.c
++++ b/dlls/winex11.drv/window.c
+@@ -1033,7 +1033,8 @@
+     {
+         mwm_hints.decorations = get_mwm_decorations( data, style, ex_style );
+         mwm_hints.functions = MWM_FUNC_MOVE;
+-        if (is_window_resizable( data, style )) mwm_hints.functions |= MWM_FUNC_RESIZE;
++        /* openbox does not keep a window maximized that cannot be resized */
++        if (is_window_resizable( data, style ) || (style & WS_MAXIMIZE)) mwm_hints.functions |= MWM_FUNC_RESIZE;
+         if (!(style & WS_DISABLED))
+         {
+             mwm_hints.functions |= MWM_FUNC_CLOSE;
