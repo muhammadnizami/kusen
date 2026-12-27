@@ -2,7 +2,7 @@
 dbus
 initramfs-tools
 kmod
-linux-image-amd64
+linux-image-generic
 openbox
 procps
 systemd

@@ -23,11 +23,11 @@ brand() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.a
 
 mmdebstrap --mode=root --variant=minbase \
   --setup-hook="mkdir -p \"\$1/etc/apt\" && cp -r '$here/overlay/etc/apt/preferences.d' \"\$1/etc/apt/\"" \
-  --include="$(grep -v '^#' "$here/packages.txt" | paste -sd,)" trixie "$root" - <<END
-deb http://deb.debian.org/debian trixie main
-deb http://deb.debian.org/debian trixie-updates main
-deb http://deb.debian.org/debian trixie-backports main
-deb http://security.debian.org/debian-security trixie-security main
+  --keyring=/usr/share/keyrings/ubuntu-archive-keyring.gpg \
+  --include="$(grep -v '^#' "$here/packages.txt" | paste -sd,)" resolute "$root" - <<END
+deb http://archive.ubuntu.com/ubuntu resolute main universe
+deb http://archive.ubuntu.com/ubuntu resolute-updates main universe
+deb http://security.ubuntu.com/ubuntu resolute-security main universe
 END
 
 tar -xzf "$wine" -C "$root"
@@ -46,8 +46,8 @@ NAME="$(brand name)"
 PRETTY_NAME="$(brand name) $version test image"
 VERSION_ID=$version
 ID=$(brand id)
-ID_LIKE=debian
-VERSION_CODENAME=trixie
+ID_LIKE="ubuntu debian"
+VERSION_CODENAME=resolute
 HOME_URL="$(brand website)"
 END
 brand id > "$root/etc/hostname"
