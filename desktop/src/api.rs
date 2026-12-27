@@ -12,7 +12,6 @@ pub const WM_CLOSE: u32 = 0x10;
 pub const WM_ERASEBKGND: u32 = 0x14;
 pub const WM_MOUSEACTIVATE: u32 = 0x21;
 pub const WM_WINDOWPOSCHANGING: u32 = 0x46;
-pub const WM_DISPLAYCHANGE: u32 = 0x7E;
 pub const WM_KEYDOWN: u32 = 0x100;
 pub const WM_TIMER: u32 = 0x113;
 pub const WM_LBUTTONDOWN: u32 = 0x201;
