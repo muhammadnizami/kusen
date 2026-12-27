@@ -1,45 +1,18 @@
 until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
 run for n in normal whole; do cp /run/job/files/window.exe /home/user/Desktop/$n.exe; done
+wait 5
+run ps -eo pid,ppid,args | grep -i '[.]exe' | grep -v grep; true
+run env DISPLAY=:0 xrandr --version; env DISPLAY=:0 xrandr
+run (runuser -u user -- env HOME=/home/user DISPLAY=:0 WINEDEBUG=+x11drv,+event,+xrandr,+system wine /home/user/Desktop/normal.exe > /tmp/n 2>&1 &) ; true
+wait 4
+run wc -l < /tmp/n > /tmp/at
+run env DISPLAY=:0 xrandr --size 1920x1080
 wait 3
-run (runuser -u user -- env HOME=/home/user DISPLAY=:0 WINEDEBUG=+x11drv,+event wine /home/user/Desktop/normal.exe > /tmp/normal 2>&1 &) ; true
-until 20 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
-wait 2
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' windowmove --sync 300 200
-wait 1
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry; env DISPLAY=:0 xprop -name 'Test: normal' WM_NORMAL_HINTS _NET_WM_STATE
-double-click 500 185
-wait 2
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry; env DISPLAY=:0 xprop -name 'Test: normal' WM_NORMAL_HINTS _NET_WM_STATE
-run wc -l < /tmp/normal > /tmp/at; true
-double-click 640 15
-wait 2
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry; env DISPLAY=:0 xprop -name 'Test: normal' WM_NORMAL_HINTS _NET_WM_STATE
-run tail -n +$(cat /tmp/at) /tmp/normal | grep -E 'maximized|state_cmd|config changed|NORMAL_HINTS|_NET_WM_STATE|unexpected|WindowPosChanged' | cut -c1-230 | head -60
-double-click 500 185
-wait 2
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry; env DISPLAY=:0 xprop -name 'Test: normal' WM_NORMAL_HINTS _NET_WM_STATE
-run wc -l < /tmp/normal > /tmp/at; true
-double-click 640 15
-wait 2
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry; env DISPLAY=:0 xprop -name 'Test: normal' WM_NORMAL_HINTS _NET_WM_STATE
-double-click 500 185
-wait 2
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry; env DISPLAY=:0 xprop -name 'Test: normal' WM_NORMAL_HINTS _NET_WM_STATE
-run wc -l < /tmp/normal > /tmp/at; true
-double-click 640 15
-wait 2
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry; env DISPLAY=:0 xprop -name 'Test: normal' WM_NORMAL_HINTS _NET_WM_STATE
-picture normal
-keys alt+f4
-wait 2
-run (runuser -u user -- env HOME=/home/user DISPLAY=:0 WINEDEBUG=+x11drv,+event wine /home/user/Desktop/whole.exe > /tmp/whole 2>&1 &) ; true
-until 20 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: whole$'
-wait 2
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: whole$' getwindowgeometry; env DISPLAY=:0 xprop -name 'Test: whole' WM_NORMAL_HINTS _NET_WM_STATE
-picture whole
-run wc -l < /tmp/whole > /tmp/at; true
-double-click 640 15
-wait 2
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: whole$' getwindowgeometry; env DISPLAY=:0 xprop -name 'Test: whole' WM_NORMAL_HINTS _NET_WM_STATE
-run tail -n +$(cat /tmp/at) /tmp/whole | grep -E 'maximized|state_cmd|config changed|NORMAL_HINTS|_NET_WM_STATE|unexpected|WindowPosChanged' | cut -c1-230 | head -60
-picture whole-restored
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$' getwindowgeometry
+run tail -n +$(cat /tmp/at) /tmp/n | cut -c1-200 | head -60
+run (runuser -u user -- env HOME=/home/user DISPLAY=:0 WINEDEBUG=-all wine /home/user/Desktop/whole.exe > /dev/null 2>&1 &) ; true
+wait 4
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: whole$' getwindowgeometry
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$' getwindowgeometry
+picture resized
+run journalctl -b --no-pager | grep -iE 'explorer|wine|desktop' | tail -20; true
