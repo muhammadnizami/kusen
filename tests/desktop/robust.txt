@@ -88,6 +88,8 @@ until 10 ! pgrep -f 'Desktop.hang[.]exe'
 until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang'
 
 # R7: a window without a title bar minimises itself.
+# The strip of the window before has to go first, or the next step takes it for the new one.
+until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^strip$'
 double-click 50 156
 until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^strip$'
 wait 1
