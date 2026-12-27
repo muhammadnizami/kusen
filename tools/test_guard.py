@@ -31,7 +31,8 @@ KEYS = {
     "session token": ["ey" + "J" + A1 + ".ey" + "J" + A1 + ".x"],
     "authorization header": ["Author" + "ization: Bearer " + A1, "-H 'author" + "ization: Basic " + A1 + "'",
                              "Author" + "ization: token " + A1, "headers['Author" + "ization'] = 'Bearer " + A1 + "'",
-                             "Author" + "ization: Digest username=\"me\", response=\"" + A1 + '"', "Author" + "ization: Negotiate " + A1],
+                             "Author" + "ization: Digest username=\"me\", response=\"" + A1 + '"', "Author" + "ization: Negotiate " + A1,
+                             "Author" + "ization: AWS " + A1[:20] + ":" + A1[:27] + "="],
 }
 PASSWORDS = [form.replace("PW", PASS).replace("VALUE", WORD) for form in (
     "PW = 'correct-horse-battery'", '"PW": "correct-horse"', "'PW' => 'correct-horse'", 'PW := "correct-horse"',

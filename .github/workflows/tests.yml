@@ -231,7 +231,7 @@ jobs:
         if: ${{ !cancelled() && steps.image.outcome == 'success' }}
         run: |
           mkdir -p out/report
-          { echo; echo '## Measurements'; echo; sed 's/^/- /' out/use/measures.txt; grep -hE '^ +[a-zA-Z ]+ = [0-9]+( MB)?$' out/use/steps.txt | sed 's/^ */- /'; } | tee -a out/report/README.md >> "$GITHUB_STEP_SUMMARY"
+          { echo; echo '## Measurements'; echo; echo 'Open files and requests show how much Windows programs ask of the shared part of Wine. Less is better. There are no limits for these numbers yet.'; echo; sed 's/^/- /' out/use/measures.txt; grep -hE '^ +[a-zA-Z ]+ = [0-9]+( MB)?$' out/use/steps.txt | sed 's/^ */- /'; } | tee -a out/report/README.md >> "$GITHUB_STEP_SUMMARY"
           for number in 'from power-on to the desktop' 'first start of a program' 'second start of the same program' 'memory in use' 'open files' 'requests to the shared part of Wine during the second start'; do
             grep "^- $number = [0-9]" out/report/README.md
           done

@@ -53,6 +53,20 @@ run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindo
 picture C14-maximised
 double-click 640 15
 until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 == 505 && $6 == 330 && $8 == 572 && $10 == 286)} END {exit !good}'
+# Also when it was minimised in between.
+click 1041 287
+until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 <= 10 && $6 <= 60 && $8 >= 1260 && $10 >= 730)} END {exit !good}'
+wait 1
+click 1219 15
+until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+wait 1
+click 90 784
+until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 <= 10 && $6 <= 60 && $8 >= 1260 && $10 >= 730)} END {exit !good}'
+wait 1
+double-click 640 15
+until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 == 505 && $6 == 330 && $8 == 572 && $10 == 286)} END {exit !good}'
+wait 1
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 == 505 && $6 == 330 && $8 == 572 && $10 == 286)} END {exit !good}'
 # A click on the background must not hide the window.
 click 1200 100
 wait 1
@@ -170,6 +184,9 @@ until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: whole$' getwi
 wait 1
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: whole$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 <= 10 && $6 <= 60 && $8 >= 1260 && $10 >= 730)} END {exit !good}'
 picture C14-opens-maximised
+# It gets the size that it asked for, near the top left corner, where new windows open.
+double-click 640 15
+until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: whole$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($8 == 472 && $10 == 286 && $4 < 300 && $6 < 300)} END {exit !good}'
 keys alt+f4
 until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: whole$'
 

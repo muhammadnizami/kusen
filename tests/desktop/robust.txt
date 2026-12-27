@@ -158,6 +158,12 @@ drag 500 187 700 287
 wait 1
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry
 expect Position: 505,330
+# The same with a maximised window. The new manager does not know that it is, so it gets its own size back.
+double-click 640 287
+until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 <= 10 && $6 <= 60 && $8 >= 1260 && $10 >= 730)} END {exit !good}'
+run pgrep -x openbox > /run/openbox; pkill -9 -x openbox
+until 5 pgrep -x openbox | grep -vqxFf /run/openbox
+until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 == 505 && $6 == 330 && $8 == 472 && $10 == 286)} END {exit !good}'
 
 # FSD 005, R12: the part of Wine that all programs share crashes, while a program is open.
 run pgrep -f 'desktop[.]exe' > /run/desktop; pgrep -f 'normal[.]exe' > /run/program && pkill -9 -x wineserver
