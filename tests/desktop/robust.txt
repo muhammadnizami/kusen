@@ -82,9 +82,12 @@ wait 2
 double-click 50 52
 until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang$'
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang$' windowmove --sync 200 100
-wait 10
-picture robust-hanging
+wait 4
 # It is listed at the bottom before anybody minimises it, because the system cannot tell whether it is.
+# It counts as hanging once something has waited 5 seconds for its answer, here a click.
+click 400 250
+wait 8
+picture robust-hanging
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^strip$'
 click 620 87
 until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang'

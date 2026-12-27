@@ -1,0 +1,21 @@
+Restore the size of maximised windows.
+
+openbox first says that a window is no longer maximised, and only then where it
+is now. Wine acted on the first message and took the full size for the old one,
+so the window never got its own size back.
+
+Work item: https://github.com/muhammadnizami/kusen/issues/32
+Specification: FSD 002, R18
+Test: C14 in tests/desktop/use.txt
+
+--- a/dlls/winex11.drv/window.c
++++ b/dlls/winex11.drv/window.c
+@@ -1723,6 +1723,8 @@
+         }
+         if (!(new_style & WS_MAXIMIZE) && (old_style & WS_MAXIMIZE))
+         {
++            /* openbox tells the new state before the new position, so wait for the position */
++            if (EqualRect( &data->current_state.rect, &data->rects.visible )) return 0;
+             TRACE( "window %p/%lx is no longer maximized\n", data->hwnd, data->whole_window );
+             return SC_RESTORE;
+         }
