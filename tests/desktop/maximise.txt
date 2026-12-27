@@ -1,54 +1,197 @@
 until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
-run for n in normal whole; do cp /run/job/files/window.exe /home/user/Desktop/$n.exe; done
-wait 3
-run (runuser -u user -- env HOME=/home/user DISPLAY=:0 WINEDEBUG=+x11drv,+event wine /home/user/Desktop/whole.exe > /tmp/whole 2>&1 &) ; true
-until 20 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: whole$'
-wait 2
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: whole$' getwindowgeometry; env DISPLAY=:0 xprop -name 'Test: whole' _NET_WM_STATE
-double-click 640 15
-wait 2
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: whole$' getwindowgeometry; env DISPLAY=:0 xprop -name 'Test: whole' _NET_WM_STATE
-run tail -n +1 /tmp/whole | grep -E 'maximized|state_cmd|config changed|_NET_WM_STATE|unexpected|WindowPosChanged' | cut -c1-230 | tail -12; true
-run pkill -f 'whole[.]exe'
-wait 2
-run (runuser -u user -- env HOME=/home/user DISPLAY=:0 WINEDEBUG=+x11drv,+event wine /home/user/Desktop/normal.exe > /tmp/normal 2>&1 &) ; true
-until 20 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
-wait 2
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' windowmove --sync 300 200
 wait 1
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry; env DISPLAY=:0 xprop -name 'Test: normal' _NET_WM_STATE
-double-click 500 185
-wait 2
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry; env DISPLAY=:0 xprop -name 'Test: normal' _NET_WM_STATE
-click 1219 15
-wait 2
+run q=/run/job/files/q; bash $q open m0; DISPLAY=:0 xdotool windowsize --sync $(bash $q id m0) 472 286; bash $q mv m0 300 200; sleep 0.8; bash $q t m0
+click 741 187
+wait 1
+click 1218 15
+wait 1
 click 90 784
-wait 2
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry; env DISPLAY=:0 xprop -name 'Test: normal' _NET_WM_STATE
-run wc -l < /tmp/normal > /tmp/at; true
-double-click 640 15
-wait 2
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry; env DISPLAY=:0 xprop -name 'Test: normal' _NET_WM_STATE
-run tail -n +$(cat /tmp/at) /tmp/normal | grep -E 'maximized|state_cmd|config changed|_NET_WM_STATE|unexpected|WindowPosChanged' | cut -c1-230 | head -40; true
-double-click 500 185
-wait 2
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry; env DISPLAY=:0 xprop -name 'Test: normal' _NET_WM_STATE
-run wc -l < /tmp/normal > /tmp/at; true
-drag 640 15 700 200
-wait 2
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry; env DISPLAY=:0 xprop -name 'Test: normal' _NET_WM_STATE
-run tail -n +$(cat /tmp/at) /tmp/normal | grep -E 'maximized|state_cmd|config changed|_NET_WM_STATE|unexpected|WindowPosChanged' | cut -c1-230 | head -40; true
-picture dragged
-double-click 700 200
-wait 2
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry; env DISPLAY=:0 xprop -name 'Test: normal' _NET_WM_STATE
-picture dragged-twice
-run env DISPLAY=:0 xdotool search --name '^Test: normal$' windowactivate; true
 wait 1
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry; env DISPLAY=:0 xprop -name 'Test: normal' _NET_WM_STATE
-run wc -l < /tmp/normal > /tmp/at; true
-run pkill -9 -x openbox
-wait 4
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry; env DISPLAY=:0 xprop -name 'Test: normal' _NET_WM_STATE
-run tail -n +$(cat /tmp/at) /tmp/normal | grep -E 'maximized|state_cmd|config changed|_NET_WM_STATE|unexpected|WindowPosChanged' | cut -c1-230 | head -40; true
-picture openbox
+double-click 640 15
+wait 1.5
+run q=/run/job/files/q; echo "m0 A should be 300 200 472 286"; bash $q t m0
+double-click 400 187
+wait 1
+click 1218 15
+wait 1
+click 90 784
+wait 1
+click 1241 15
+wait 1.5
+run q=/run/job/files/q; echo "m0 B should be 300 200 472 286"; bash $q t m0
+drag 400 187 500 237
+wait 1
+run q=/run/job/files/q; echo "MOVED should be 400 250"; bash $q t m0
+drag 874 400 974 400
+wait 1
+run q=/run/job/files/q; echo "WIDER should be 572 286"; bash $q t m0
+drag 600 538 600 598
+wait 1
+run q=/run/job/files/q; echo "TALLER should be 572 346"; bash $q t m0
+click 941 237
+wait 1
+click 1218 15
+wait 1
+click 90 784
+wait 1
+double-click 640 15
+wait 1.5
+run q=/run/job/files/q; echo "m0 C should be 400 250 572 346"; bash $q t m0
+picture moved-resized
+run q=/run/job/files/q; bash $q kill m0
+run q=/run/job/files/q; bash $q open m1; DISPLAY=:0 xdotool windowsize --sync $(bash $q id m1) 472 286; bash $q mv m1 600 300; sleep 0.8; bash $q t m1
+click 1041 287
+wait 1
+click 1218 15
+wait 1
+click 90 784
+wait 1
+double-click 640 15
+wait 1.5
+run q=/run/job/files/q; echo "m1 A should be 600 300 472 286"; bash $q t m1
+double-click 700 287
+wait 1
+click 1218 15
+wait 1
+click 90 784
+wait 1
+click 1241 15
+wait 1.5
+run q=/run/job/files/q; echo "m1 B should be 600 300 472 286"; bash $q t m1
+run q=/run/job/files/q; bash $q kill m1
+run q=/run/job/files/q; bash $q open m2; DISPLAY=:0 xdotool windowsize --sync $(bash $q id m2) 900 600; bash $q mv m2 20 60; sleep 0.8; bash $q t m2
+click 889 47
+wait 1
+click 1218 15
+wait 1
+click 90 784
+wait 1
+double-click 640 15
+wait 1.5
+run q=/run/job/files/q; echo "m2 A should be 20 60 900 600"; bash $q t m2
+double-click 120 47
+wait 1
+click 1218 15
+wait 1
+click 90 784
+wait 1
+click 1241 15
+wait 1.5
+run q=/run/job/files/q; echo "m2 B should be 20 60 900 600"; bash $q t m2
+run q=/run/job/files/q; bash $q kill m2
+run q=/run/job/files/q; bash $q open m3; DISPLAY=:0 xdotool windowsize --sync $(bash $q id m3) 300 200; bash $q mv m3 700 450; sleep 0.8; bash $q t m3
+click 969 437
+wait 1
+click 1218 15
+wait 1
+click 90 784
+wait 1
+double-click 640 15
+wait 1.5
+run q=/run/job/files/q; echo "m3 A should be 700 450 300 200"; bash $q t m3
+double-click 800 437
+wait 1
+click 1218 15
+wait 1
+click 90 784
+wait 1
+click 1241 15
+wait 1.5
+run q=/run/job/files/q; echo "m3 B should be 700 450 300 200"; bash $q t m3
+run q=/run/job/files/q; bash $q kill m3
+run q=/run/job/files/q; bash $q put whole
+double-click 50 52
+wait 3
+run q=/run/job/files/q; echo "OPENS MAXIMISED"; bash $q t whole
+double-click 640 15
+wait 1.5
+run q=/run/job/files/q; echo "RESTORED should be outer about 300 200 780 520"; bash $q t whole
+picture whole-0
+run q=/run/job/files/q; bash $q kill whole
+run q=/run/job/files/q; bash $q open whole
+wait 3
+run q=/run/job/files/q; echo "OPENS MAXIMISED"; bash $q t whole
+click 1241 15
+wait 1.5
+run q=/run/job/files/q; echo "RESTORED should be outer about 300 200 780 520"; bash $q t whole
+picture whole-1
+run q=/run/job/files/q; bash $q kill whole
+run q=/run/job/files/q; bash $q open whole
+click 1218 15
+wait 1
+click 90 784
+wait 1
+double-click 640 15
+wait 1.5
+run q=/run/job/files/q; echo "WHOLE minimised, back, RESTORED"; bash $q t whole
+run q=/run/job/files/q; bash $q kill whole
+run q=/run/job/files/q; bash $q open saved; sleep 1; bash $q t saved
+double-click 640 15
+wait 1.5
+run q=/run/job/files/q; echo "SAVED PLACE should be outer about 500 150 940 450"; bash $q t saved
+run q=/run/job/files/q; bash $q kill saved
+run q=/run/job/files/q; bash $q open self; sleep 10; bash $q rec 12
+picture self
+run q=/run/job/files/q; bash $q kill self; for i in 1 2; do bash $q open storm; sleep 6; bash $q rec 2; bash $q t storm; bash $q kill storm; done
+run q=/run/job/files/q; bash $q open ob; bash $q mv ob 300 200; sleep 0.6
+click 741 187
+wait 1
+run q=/run/job/files/q; pkill -9 -x openbox; sleep 2; echo OPENBOX KILLED; bash $q t ob
+double-click 640 15
+wait 1.5
+run q=/run/job/files/q; echo "OB RESTORED should be 300 200 472 286"; bash $q t ob
+double-click 400 187
+wait 1.5
+run q=/run/job/files/q; echo "OB MAXIMISED AGAIN"; bash $q t ob
+click 1241 15
+wait 1.5
+run q=/run/job/files/q; echo "OB RESTORED AGAIN"; bash $q t ob
+run q=/run/job/files/q; bash $q kill ob
+run q=/run/job/files/q; bash $q open ob; bash $q mv ob 300 200; sleep 0.6
+click 741 187
+wait 1
+run q=/run/job/files/q; pkill -9 -x openbox; sleep 2; echo OPENBOX KILLED; bash $q t ob
+double-click 640 15
+wait 1.5
+run q=/run/job/files/q; echo "OB RESTORED should be 300 200 472 286"; bash $q t ob
+double-click 400 187
+wait 1.5
+run q=/run/job/files/q; echo "OB MAXIMISED AGAIN"; bash $q t ob
+click 1241 15
+wait 1.5
+run q=/run/job/files/q; echo "OB RESTORED AGAIN"; bash $q t ob
+run q=/run/job/files/q; bash $q kill ob
+run q=/run/job/files/q; bash $q open ob; bash $q mv ob 300 200; sleep 0.6
+click 741 187
+wait 1
+click 1218 15
+wait 1
+run q=/run/job/files/q; pkill -9 -x openbox; sleep 2; echo OPENBOX KILLED while minimised from maximised; bash $q t ob; bash $q s | grep strip
+click 90 784
+wait 1.5
+run q=/run/job/files/q; echo "BACK"; bash $q t ob
+picture ob-min-back
+double-click 640 15
+wait 1.5
+run q=/run/job/files/q; echo "RESTORED should be 300 200 472 286"; bash $q t ob
+picture ob-min-restored
+run q=/run/job/files/q; bash $q kill ob
+run q=/run/job/files/q; bash $q open whole; pkill -9 -x openbox; sleep 2
+double-click 640 15
+wait 1.5
+run q=/run/job/files/q; echo "WHOLE after openbox crash RESTORED about 300 200"; bash $q t whole
+run q=/run/job/files/q; bash $q kill whole; bash $q open plain; bash $q mv plain 300 200; pkill -9 -x openbox; sleep 2; bash $q t plain; bash $q kill plain
+run q=/run/job/files/q; bash $q open k; bash $q mv k 300 28; sleep 0.6; bash $q c 500 15 4 60; sleep 2; echo "4 CLICKS 60 ms, should be 300 28 472 286"; bash $q t k; bash $q kill k
+run q=/run/job/files/q; bash $q open k; bash $q mv k 300 28; sleep 0.6; bash $q c 500 15 6 60; sleep 2; echo "6 CLICKS 60 ms, should be maximised"; bash $q t k; bash $q kill k
+run q=/run/job/files/q; bash $q open k; bash $q mv k 300 28; sleep 0.6; bash $q c 500 15 8 60; sleep 2; echo "8 CLICKS 60 ms, should be 300 28 472 286"; bash $q t k; bash $q kill k
+run q=/run/job/files/q; bash $q open k; bash $q mv k 300 28; sleep 0.6; bash $q c 500 15 8 120; sleep 2; echo "8 CLICKS 120 ms, should be 300 28 472 286"; bash $q t k; bash $q kill k
+run q=/run/job/files/q; bash $q open grow; bash $q mv grow 300 200; sleep 0.6
+click 741 187
+wait 1
+run q=/run/job/files/q; bash $q size 1920x1080; echo GROWN; bash $q t grow; bash $q c 640 15 2; sleep 1.5; echo RESTORED should be 300 200; bash $q t grow; bash $q mv grow 1400 720; sleep 1; bash $q c 1841 707; sleep 1.5; bash $q t grow; bash $q size 1280x800; echo SHRUNK; bash $q t grow; bash $q c 640 15 2; sleep 2.5; echo RESTORED must be on the 1280x800 screen; bash $q t grow
+picture shrunk-restored
+run q=/run/job/files/q; bash $q kill grow; bash $q size 1920x1080; bash $q open far; bash $q mv far 1400 720; sleep 1; bash $q c 1841 707; sleep 1.5; bash $q c 1858 15; sleep 1; bash $q size 1280x800; bash $q c 90 784; sleep 1.5; echo FAR BACK should be maximised; bash $q t far; bash $q c 640 15 2; sleep 2.5; echo FAR RESTORED must be on the screen; bash $q t far
+picture far-restored
+run q=/run/job/files/q; bash $q kill far
+power-button
+off 20
