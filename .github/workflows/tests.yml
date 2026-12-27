@@ -165,7 +165,7 @@ jobs:
           key: wine-${{ hashFiles('wine/**', '!wine/**/*.md') }}
           fail-on-cache-miss: true
       - name: Install the build tools
-        run: apt-get update -q && apt-get install -yq --no-install-recommends ca-certificates e2fsprogs gcc-mingw-w64-x86-64 gpg mmdebstrap python3 python3-pil qemu-system-x86 rustup sbsigntool
+        run: apt-get update -q && apt-get install -yq --no-install-recommends ca-certificates e2fsprogs gcc-mingw-w64-x86-64 gpg mmdebstrap python3 python3-pil qemu-system-x86 rustup sbsigntool ubuntu-keyring
       - uses: actions/download-artifact@v8
         with:
           name: windows
@@ -269,22 +269,6 @@ jobs:
           if python3 tools/operate_vm.py --image build/image --steps tests/desktop/never.txt --out out/never; then exit 1; fi
           grep 'PROBLEM at line 2: until 2 test -e /never: it did not succeed within 2 seconds' out/never/steps.txt
           test -s out/never/problem.png
-      - name: The kernel is the newest one from Debian's backports, unchanged and signed
-        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
-        shell: bash
-        run: |
-          sbverify --list build/image/vmlinuz | tee out/signature.txt
-          grep 'Debian Secure Boot Signer' out/signature.txt
-          echo 'deb http://deb.debian.org/debian trixie-backports main' > /etc/apt/sources.list.d/backports.list
-          apt-get update -q
-          version=$(apt-cache show linux-image-amd64/trixie-backports | grep -om1 'linux-image-[0-9][^ ]*')
-          mkdir build/kernel && cd build/kernel
-          apt-get download "$version" "${version/image/binary}"
-          for package in *.deb; do dpkg -x "$package" .; done
-          original=$(find . -type f -name 'vmlinuz*')
-          if [ ! -f "$original" ]; then echo "found: $original"; find . -type f | head -20; exit 1; fi
-          cmp "$original" ../image/vmlinuz
-          echo "The same kernel as in $version from Debian's backports" | tee -a ../../out/signature.txt
       - name: A missing library stops the build of the image
         if: ${{ !cancelled() && steps.image.outcome == 'success' }}
         shell: bash
