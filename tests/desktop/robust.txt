@@ -144,13 +144,20 @@ run grep '"kept"="yes"' /home/user/.wine/user.reg
 
 # The part that moves windows crashes. It comes back, and the open window has its title bar again.
 run env DISPLAY=:0 xprop -name 'Test: normal' _NET_FRAME_EXTENTS
-expect = 5, 5, 30, 5
+expect = 5, 5, 30, 7
 run pgrep -x openbox > /run/openbox; pkill -9 -x openbox
 mark
-until 5 pgrep -x openbox | grep -vqxFf /run/openbox && env DISPLAY=:0 xprop -name 'Test: normal' _NET_FRAME_EXTENTS | grep '= 5, 5, 30, 5'
+until 5 pgrep -x openbox | grep -vqxFf /run/openbox && env DISPLAY=:0 xprop -name 'Test: normal' _NET_FRAME_EXTENTS | grep '= 5, 5, 30, 7'
 measure windows can be moved again after their manager crashed
 wait 1
 picture robust-after-openbox-crash
+# The mouse can move it again.
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' windowmove --sync 300 200
+wait 1
+drag 500 187 700 287
+wait 1
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry
+expect Position: 505,330
 
 # FSD 005, R12: the part of Wine that all programs share crashes, while a program is open.
 run pgrep -f 'desktop[.]exe' > /run/desktop; pgrep -f 'normal[.]exe' > /run/program && pkill -9 -x wineserver
