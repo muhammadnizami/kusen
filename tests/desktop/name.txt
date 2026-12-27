@@ -6,3 +6,6 @@ double-click 50 52
 until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Example$'
 wait 1
 picture C8-other-name
+run runuser -u user -- env HOME=/home/user DISPLAY=:0 WINEDEBUG=-all wine /run/job/files/look.exe | tr -d '\r'
+expect window: Example
+expect broken.exe cannot start.

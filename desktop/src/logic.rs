@@ -84,13 +84,27 @@ pub fn problem_in(content: &[u8]) -> Option<&'static str> {
     }
     let cut_off = Some("The file is damaged or not complete.");
     let Some(header) = number(0x3C).map(|at| at as usize) else { return cut_off };
+    if content.get(header..header.saturating_add(2)) == Some(b"NE") {
+        return Some("It is a 16-bit program. Those cannot start here.");
+    }
     if header > content.len() || content.get(header..header + 4) != Some(b"PE\0\0") {
         return cut_off;
     }
     match number(header + 4).map(|machine| machine as u16) {
         Some(0x8664 | 0x14C) => None, // 64-bit and 32-bit
         Some(0xAA64 | 0x1C0 | 0x1C4) => Some("It is made for another kind of processor (ARM)."),
+        Some(1..) => Some("It is made for another kind of processor."),
         _ => cut_off,
+    }
+}
+
+/// Why Windows refused to start a program, by its error number.
+pub fn problem_at_start(error: u32) -> String {
+    match error {
+        5 => "It is not allowed.".into(),
+        193 => "The file is damaged or not complete.".into(),
+        740 => "It asks for administrator rights.".into(),
+        _ => format!("Error {error}."),
     }
 }
 
@@ -106,16 +120,23 @@ pub fn problem_while_loading(exit_code: u32) -> Option<&'static str> {
 }
 
 /// Where to move a window whose title bar cannot be reached, or None if it can.
-/// The window is left, top, right, bottom.
-pub fn rescue(window: [i32; 4], screen: (i32, i32)) -> Option<(i32, i32)> {
-    const REACH: i32 = 60; // this much of the title bar has to be visible
+/// The window is left, top, right, bottom. One that just opened needs its whole title bar on the
+/// screen, with the button that closes it. Later the user may push it over the edge, as on Windows.
+pub fn rescue(window: [i32; 4], screen: (i32, i32), just_opened: bool) -> Option<(i32, i32)> {
+    const REACH: i32 = 60; // this much of the title bar has to stay visible
+    const EDGE: i32 = 10; // for the invisible edges of a window
     let [left, top, right, bottom] = window;
-    let reachable = top > -10 && top < screen.1 - 20 && right >= REACH && left <= screen.0 - REACH;
+    let reachable = if just_opened {
+        top > -EDGE && top <= screen.1 - BOTTOM && left > -EDGE && right < screen.0 + EDGE
+    } else {
+        top > -EDGE && top < screen.1 - 20 && right >= REACH && left <= screen.0 - REACH
+    };
     if reachable {
         return None;
     }
     let inside = |at: i32, length: i32, space: i32| at.min(space - length).max(0);
-    Some((inside(left, right - left, screen.0), inside(top, bottom - top, screen.1)))
+    let place = (inside(left, right - left, screen.0), inside(top, bottom - top, screen.1));
+    (place != (left, top)).then_some(place)
 }
 
 #[cfg(test)]
@@ -192,6 +213,9 @@ mod tests {
         };
         assert!(with(0xAA64).unwrap().contains("ARM"));
         assert!(with(0).unwrap().contains("damaged"));
+        for other in [0x200, 0x1F0, 0x5064] {
+            assert_eq!(with(other), Some("It is made for another kind of processor."));
+        }
         assert_eq!(with(0x8664), None);
         assert_eq!(with(0x14C), None);
         assert!(problem_in(b"").unwrap().contains("empty"));
@@ -199,23 +223,43 @@ mod tests {
         for cut in [2, 0x3D, 100, 130, 134] {
             assert!(problem_in(&program[..cut]).unwrap().contains("damaged"), "{cut}");
         }
+        let mut old = program.clone();
+        old[128..130].copy_from_slice(b"NE");
+        assert!(problem_in(&old).unwrap().contains("16-bit"));
         program[0x3C..0x40].copy_from_slice(&[255; 4]);
         assert!(problem_in(&program).unwrap().contains("damaged"));
         assert_eq!(problem_while_loading(0), None);
         assert!(problem_while_loading(0xC000_0135).unwrap().contains("missing"));
+        for code in [0xC000_0138, 0xC000_0139] {
+            assert!(problem_while_loading(code).unwrap().contains("function"));
+        }
+        assert!(problem_while_loading(0xC000_007B).unwrap().contains("damaged or made for another kind of processor"));
+        assert!(problem_while_loading(0xC000_0142).unwrap().contains("could not start"));
+        let texts = [5, 193, 740, 1234].map(problem_at_start);
+        assert_eq!(texts, ["It is not allowed.", "The file is damaged or not complete.", "It asks for administrator rights.", "Error 1234."]);
     }
 
     #[test]
     fn lost_windows_come_back() {
         let screen = (1280, 800);
         for reachable in [[0, 0, 300, 200], [-240, 0, 60, 200], [1220, 700, 1520, 900], [-4, -4, 1284, 804]] {
-            assert_eq!(rescue(reachable, screen), None, "{reachable:?}");
+            assert_eq!(rescue(reachable, screen, false), None, "{reachable:?}");
         }
-        assert_eq!(rescue([20000, 100, 20300, 300], screen), Some((980, 100)));
-        assert_eq!(rescue([100, 20000, 400, 20200], screen), Some((100, 600)));
-        assert_eq!(rescue([100, -1000, 400, -800], screen), Some((100, 0)));
-        assert_eq!(rescue([-1000, 100, -700, 300], screen), Some((0, 100)));
+        // One that just opened has to show its whole title bar.
+        for whole in [[0, 0, 300, 200], [-4, -4, 1284, 804], [980, 760, 1280, 960]] {
+            assert_eq!(rescue(whole, screen, true), None, "{whole:?}");
+        }
+        assert_eq!(rescue([1220, 100, 1520, 300], screen, true), Some((980, 100)));
+        assert_eq!(rescue([-240, 100, 60, 300], screen, true), Some((0, 100)));
+        assert_eq!(rescue([100, 770, 400, 970], screen, true), Some((100, 600)));
+        // Wider than the screen: its left side counts, and it is not moved again and again.
+        assert_eq!(rescue([-100, 0, 1400, 700], screen, true), Some((0, 0)));
+        assert_eq!(rescue([0, 0, 1500, 700], screen, true), None);
+        assert_eq!(rescue([20000, 100, 20300, 300], screen, false), Some((980, 100)));
+        assert_eq!(rescue([100, 20000, 400, 20200], screen, false), Some((100, 600)));
+        assert_eq!(rescue([100, -1000, 400, -800], screen, false), Some((100, 0)));
+        assert_eq!(rescue([-1000, 100, -700, 300], screen, false), Some((0, 100)));
         // Bigger than the screen: the title bar counts.
-        assert_eq!(rescue([-3000, -50, 0, 2000], screen), Some((0, 0)));
+        assert_eq!(rescue([-3000, -50, 0, 2000], screen, false), Some((0, 0)));
     }
 }

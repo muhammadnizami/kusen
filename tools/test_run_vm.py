@@ -1,5 +1,6 @@
 """Tests for run_vm.py. A small Python program stands in for the virtual machine."""
 import pathlib
+import re
 import sys
 import tempfile
 import time
@@ -81,6 +82,22 @@ class Run(unittest.TestCase):
 
     def test_machine_that_does_not_switch_off(self):
         self.assertIn("did not switch itself off", self.run_machine(DONE, "time.sleep(60)")[0])
+
+    def test_the_limits_are_those_in_the_specification(self):
+        # FSD 001, "Time limits". A real run shows only that some limit works.
+        self.assertEqual((run_vm.START_SECONDS, run_vm.STOP_SECONDS), (240, 60))
+        started = []
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(sys, "argv", ["run_vm.py", "--image", "image", "--program", "x.exe", "--out", folder]), \
+                mock.patch.object(run_vm, "make_job_disk", side_effect=lambda out, notes, **_: started.append(notes)), \
+                mock.patch.object(run_vm, "run", side_effect=lambda command, out, limit: started.append(limit)):
+            run_vm.main()
+        self.assertEqual(started, [{"limit": "120"}, 120])
+        root = pathlib.Path(run_vm.__file__).resolve().parent.parent
+        self.assertIn('timeout --kill-after=10 "$limit"', (root / "image/overlay/usr/local/lib/test-run/run").read_text(encoding="utf-8"))
+        workflow = (root / ".github/workflows/tests.yml").read_text(encoding="utf-8")
+        limits = {job: int(limit) for job, limit in re.findall(r"(?m)^  (\w+):\n(?:    .*\n)*?    timeout-minutes: (\d+)", workflow)}
+        self.assertEqual((limits["windows"], limits["wine"], limits["compare"]), (10, 90, 20))
 
     def test_machine_has_no_network_and_does_not_change_the_image(self):
         command = run_vm.machine_command(pathlib.Path("image"), pathlib.Path("job"), pathlib.Path("out"))

@@ -183,8 +183,10 @@ class Operate(unittest.TestCase):
 
     def test_results_of_an_earlier_run_are_removed(self):
         for steps in ("wait 1", "nonsense"):
-            for name in ("problem.png", "desktop.png", "steps.txt", "console.log", "measures.txt"):
+            for name in ("problem.png", "desktop.png", "steps.txt", "console.log", "measures.txt", "job.img"):
                 (self.out / name).write_text("old")
+            (self.out / "job").mkdir()
+            (self.out / "job" / "operate").write_text("old")
             self.main(steps)
             self.assertEqual([path.name for path in self.out.iterdir() if path.name not in ("steps", "machine.py")], [])
 

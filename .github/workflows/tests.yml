@@ -31,7 +31,26 @@ jobs:
       - name: Test the tools
         working-directory: tools
         run: python3 -m unittest -v
+      - name: The other two repositories start the safety check, too (FSD 003, C9)
+        run: |
+          for name in docs skills; do
+            curl -fsS --retry 3 "https://raw.githubusercontent.com/$GITHUB_REPOSITORY-$name/main/.github/workflows/guard.yml" | tee other.yml
+            grep -qx 'on: \[push, pull_request\]' other.yml
+            grep -qx "    uses: $GITHUB_REPOSITORY/.github/workflows/guard.yml@main" other.yml
+            if grep -E 'needs:|if:' other.yml; then exit 1; fi
+          done
 
+  programs:
+    name: Test the desktop's and the probe's own rules
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo test --release --locked --manifest-path tests/conformance/Cargo.toml
+      - run: cargo test --release --locked --manifest-path desktop/Cargo.toml
+
+  # Nothing in this job and the next two may test anything else before the comparison (FSD 001, R9).
   windows:
     name: Record what Windows does
     runs-on: windows-2025
@@ -48,11 +67,11 @@ jobs:
         run: |
           rustup target add i686-pc-windows-msvc
           cargo build --release --locked --target i686-pc-windows-msvc
-          cargo test --release --locked && cargo build --release --locked && cargo test --release --locked --manifest-path ../../desktop/Cargo.toml
+          cargo build --release --locked
       - name: Run the probe on Windows
         run: |
           mkdir out
-          cp tests/conformance/target/release/{probe,hang,crash,window,speed}.exe out/
+          cp tests/conformance/target/release/{probe,hang,crash,window,speed,look}.exe out/
           for name in probe window; do cp tests/conformance/target/i686-pc-windows-msvc/release/$name.exe out/${name}32.exe; done
           for size in '' 32; do
             out/probe$size.exe out/results.txt
@@ -89,13 +108,13 @@ jobs:
         uses: actions/cache@v6
         with:
           path: build/wine
-          key: wine-${{ hashFiles('wine/**', '!wine/*.md') }}
+          key: wine-${{ hashFiles('wine/**', '!wine/**/*.md') }}
       - name: Install the build tools
         if: steps.finished.outputs.cache-hit != 'true'
         run: |
           echo 'deb http://deb.debian.org/debian trixie-backports main' > /etc/apt/sources.list.d/backports.list
           apt-get update -q && apt-get install -yq --no-install-recommends $(grep -v '^#' wine/packages.txt)
-      - name: The build refuses a wrong checksum, a patch that does not fit, and old kernel headers
+      - name: The build refuses a wrong checksum, unfit patches, old kernel headers and missing parts
         if: steps.finished.outputs.cache-hit != 'true'
         run: |
           mkdir -p build
@@ -108,7 +127,7 @@ jobs:
           refuses headers 'too old for NTSYNC'
           apt-get install -yq --no-install-recommends linux-libc-dev/trixie-backports
           cp -r wine build/checksum && sed -i 's/^SHA256=c/SHA256=d/' build/checksum/release
-          refuses checksum 'another checksum'
+          refuses checksum 'wine-.*[.]tar[.]xz has another checksum'
           cp -r wine build/patch && sed 's/tfTimeFields/changed/' wine/patches/0001-*.patch > build/patch/patches/0002-wrong.patch
           refuses patch '0002-wrong.patch does not fit'
           cp -r wine build/moved && sed -i 's/^@@ -167,7 +167,7 @@/@@ -160,7 +160,7 @@/' build/moved/patches/0001-*.patch
@@ -116,6 +135,14 @@ jobs:
           mv /usr/lib/x86_64-linux-gnu/libodbc.so build/ && cp -r wine build/odbc
           refuses odbc 'database support is missing'
           mv build/libodbc.so /usr/lib/x86_64-linux-gnu/
+          cp -r wine build/silent && sed -i '/^Test:/d' build/silent/patches/0001-*.patch
+          refuses silent '0001-refuse-29-february-in-other-years.patch has no number, or does not say'
+          mv /usr/bin/i686-w64-mingw32-gcc build/ && cp -r wine build/bits
+          refuses bits 'Wine cannot be built with every part'
+          mv build/i686-w64-mingw32-gcc /usr/bin/
+          mv /usr/include/cups build/ && cp -r wine build/printing
+          refuses printing 'Wine cannot be built with every part'
+          mv build/cups /usr/include/
       - name: Build Wine
         if: steps.finished.outputs.cache-hit != 'true'
         run: bash wine/build.sh build/wine
@@ -134,17 +161,115 @@ jobs:
       - uses: actions/cache/restore@v6
         with:
           path: build/wine
-          key: wine-${{ hashFiles('wine/**', '!wine/*.md') }}
+          key: wine-${{ hashFiles('wine/**', '!wine/**/*.md') }}
           fail-on-cache-miss: true
       - name: Install the build tools
-        run: apt-get update -q && apt-get install -yq --no-install-recommends ca-certificates e2fsprogs gcc-mingw-w64-x86-64 gpg mmdebstrap python3 qemu-system-x86 rustup sbsigntool
+        run: apt-get update -q && apt-get install -yq --no-install-recommends ca-certificates e2fsprogs gcc-mingw-w64-x86-64 gpg mmdebstrap python3 python3-pil qemu-system-x86 rustup sbsigntool
       - uses: actions/download-artifact@v8
         with:
           name: windows
           path: out
       - name: Build the test image
+        id: image
         run: bash image/build.sh build/image
+      - name: Run the probe in the virtual machine
+        run: |
+          python3 tools/run_vm.py --image build/image --program out/probe.exe --out out/vm
+          python3 tools/run_vm.py --image build/image --program out/probe32.exe --out out/vm32
+          python3 tools/run_vm.py --image build/image --program out/probe.exe --out out/vm-without --kernel=modprobe.blacklist=ntsync
+      - name: Compare with Windows
+        run: |
+          python3 tools/compare.py --windows out/windows.txt --ours out/vm/results.txt \
+            --report out/report/README.md --summary "$GITHUB_STEP_SUMMARY" \
+            --commit "$GITHUB_SHA" --run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+      - name: Compare 32-bit programs, and a machine without NTSYNC
+        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
+        shell: bash
+        run: |
+          python3 tools/compare.py --windows out/windows32.txt --ours out/vm32/results.txt --report out/report32/README.md \
+            --known tests/conformance/known-differences-32-bit.json --about '32-bit programs' --summary "$GITHUB_STEP_SUMMARY" \
+            --commit "$GITHUB_SHA" --run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          grep '^# ntsync = yes' out/vm/results.txt && grep '^# ntsync = no' out/vm-without/results.txt
+          diff <(grep -v '^#' out/vm/results.txt) <(grep -v '^#' out/vm-without/results.txt)
+      - name: A program that hangs or crashes is reported
+        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
+        run: |
+          for program in hang crash; do
+            if python3 tools/run_vm.py --image build/image --program out/$program.exe --limit 20 --out out/$program > out/$program.txt 2>&1; then
+              cat out/$program.txt; echo "$program.exe was not reported"; exit 1
+            fi
+            cat out/$program.txt
+            grep "^$program.started = yes$" out/$program/results.txt
+          done
+          grep 'did not end within 20 seconds' out/hang.txt
+          grep 'crashed or failed' out/crash.txt
+          grep 'The program said: crash.exe crashes on purpose' out/crash.txt
+      - name: Measure how long threads wait for each other
+        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
+        shell: bash
+        run: |
+          python3 tools/run_vm.py --image build/image --program out/speed.exe --out out/speed
+          python3 tools/run_vm.py --image build/image --program out/speed.exe --out out/speed-without --kernel=modprobe.blacklist=ntsync
+          grep '^# ntsync = yes' out/speed/results.txt && grep '^# ntsync = no' out/speed-without/results.txt
+          for results in out/speed/results.txt out/speed-without/results.txt; do test "$(grep -c ' = .*microseconds' $results)" = 3; done
+          {
+            echo; echo '## How long threads wait for each other'; echo
+            echo '| Measurement | With NTSYNC | Without |'; echo '|---|---|---|'
+            paste -d= <(grep ' = .*microseconds' out/speed/results.txt) <(grep ' = .*microseconds' out/speed-without/results.txt) | awk -F' *= *' '{print "| " $1 " | " $2 " | " $4 " |"}'
+          } | tee -a out/report/README.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Use the desktop
+        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
+        run: |
+          mkdir -p out/files && cp out/window.exe out/look.exe out/*.lnk out/files/ && cp --sparse=always build/image/root.img build/used.img
+          python3 tools/operate_vm.py --image build/image --steps tests/desktop/use.txt --files out/files --out out/use --disk build/used.img
+          fsck.ext4 -fn build/used.img
+          python3 tools/operate_vm.py --image build/image --steps tests/desktop/again.txt --out out/again --disk build/used.img --size 1920x1080
+          python3 tests/desktop/check_pictures.py use out/use out/again
+      # Also when a step before it failed, with what was measured until then (FSD 002, R12 and R17).
+      - name: Put the measurements in the report
+        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
+        run: |
+          mkdir -p out/report
+          { echo; echo '## Measurements'; echo; sed 's/^/- /' out/use/measures.txt; grep -hE '^ +[a-zA-Z ]+ = [0-9]+( MB)?$' out/use/steps.txt | sed 's/^ */- /'; } | tee -a out/report/README.md >> "$GITHUB_STEP_SUMMARY"
+          for number in 'from power-on to the desktop' 'first start of a program' 'second start of the same program' 'memory in use' 'open files' 'requests to the shared part of Wine during the second start'; do
+            grep "^- $number = [0-9]" out/report/README.md
+          done
+      - name: Start a 32-bit program, and see that Wine uses NTSYNC
+        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
+        run: |
+          mkdir -p out/files32 && cp out/window32.exe out/files32/
+          python3 tools/operate_vm.py --image build/image --steps tests/desktop/wine.txt --files out/files32 --out out/wine
+      - name: Try to break the desktop
+        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
+        run: |
+          python3 tests/desktop/giant-icon.py out/files/giant.exe
+          python3 tools/operate_vm.py --image build/image --steps tests/desktop/robust.txt --files out/files --out out/robust
+          python3 tests/desktop/check_pictures.py robust out/robust
+      - name: Build with another name
+        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
+        run: |
+          python3 -c 'import json; brand = json.load(open("branding/branding.json")); brand.update(name="Example", id="example", website="https://example.org"); json.dump(brand, open("build/example.json", "w"))'
+          BRANDING=$PWD/build/example.json bash image/build.sh build/example > build/example.log
+          python3 tools/operate_vm.py --image build/example --steps tests/desktop/name.txt --files out/files --out out/name
+          if grep -i "$(python3 -c 'import json; print(json.load(open("branding/branding.json"))["name"])')" out/name/steps.txt; then exit 1; fi
+          python3 tests/desktop/check_pictures.py name out/name out/use
+      - name: Operate a program with the mouse and the keyboard
+        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
+        run: |
+          before=$(sha256sum build/image/root.img)
+          python3 tools/operate_vm.py --image build/image --steps tests/desktop/editor.txt --out out/editor
+          test "$before" = "$(sha256sum build/image/root.img)"
+      - name: A step that fails stops the run
+        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
+        run: |
+          if python3 tools/operate_vm.py --image build/image --steps tests/desktop/failing.txt --out out/failing; then exit 1; fi
+          grep 'PROBLEM at line 4: run echo two; false: the command failed' out/failing/steps.txt
+          test -s out/failing/problem.png
+          if python3 tools/operate_vm.py --image build/image --steps tests/desktop/never.txt --out out/never; then exit 1; fi
+          grep 'PROBLEM at line 2: until 2 test -e /never: it did not succeed within 2 seconds' out/never/steps.txt
+          test -s out/never/problem.png
       - name: The kernel is the newest one from Debian's backports, unchanged and signed
+        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
         shell: bash
         run: |
           sbverify --list build/image/vmlinuz | tee out/signature.txt
@@ -160,91 +285,15 @@ jobs:
           cmp "$original" ../image/vmlinuz
           echo "The same kernel as in $version from Debian's backports" | tee -a ../../out/signature.txt
       - name: A missing library stops the build of the image
+        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
         shell: bash
         run: |
-          cp --sparse=always build/image/root.img build/missing.img
-          mkdir build/missing && mount -o loop build/missing.img build/missing
-          bash image/check-libraries build/missing
-          rm build/missing/usr/lib/x86_64-linux-gnu/libXcursor.so.1* build/missing/usr/lib/x86_64-linux-gnu/libusb-1.0.so.0*
-          chroot build/missing ldconfig
-          if bash image/check-libraries build/missing 2> out/missing-library.txt; then exit 1; fi
-          umount build/missing; rm build/missing.img
-          cat out/missing-library.txt
-          grep 'libusb-1.0.so.0 .*libXcursor.so.1' out/missing-library.txt
-      - name: Run the probe in the virtual machine
-        run: |
-          python3 tools/run_vm.py --image build/image --program out/probe.exe --out out/vm
-          python3 tools/run_vm.py --image build/image --program out/probe32.exe --out out/vm32
-          python3 tools/run_vm.py --image build/image --program out/probe.exe --out out/vm-without --kernel=modprobe.blacklist=ntsync
-      - name: Compare with Windows
-        run: |
-          python3 tools/compare.py --windows out/windows.txt --ours out/vm/results.txt \
-            --report out/report/README.md --summary "$GITHUB_STEP_SUMMARY" \
-            --commit "$GITHUB_SHA" --run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-      - name: Compare 32-bit programs, and a machine without NTSYNC
-        if: success() || failure()
-        shell: bash
-        run: |
-          python3 tools/compare.py --windows out/windows32.txt --ours out/vm32/results.txt --report out/report32/README.md \
-            --known tests/conformance/known-differences-32-bit.json --commit "$GITHUB_SHA"
-          grep '^# ntsync = yes' out/vm/results.txt && grep '^# ntsync = no' out/vm-without/results.txt
-          diff <(grep -v '^#' out/vm/results.txt) <(grep -v '^#' out/vm-without/results.txt)
-      - name: A program that hangs or crashes is reported
-        run: |
-          for program in hang crash; do
-            if python3 tools/run_vm.py --image build/image --program out/$program.exe --limit 20 --out out/$program > out/$program.txt 2>&1; then
-              cat out/$program.txt; echo "$program.exe was not reported"; exit 1
-            fi
-            cat out/$program.txt
-            grep "^$program.started = yes$" out/$program/results.txt
-          done
-          grep 'did not end within 20 seconds' out/hang.txt
-          grep 'crashed or failed' out/crash.txt
-          grep 'The program said: crash.exe crashes on purpose' out/crash.txt
-      - name: Measure how long threads wait for each other
-        shell: bash
-        run: |
-          python3 tools/run_vm.py --image build/image --program out/speed.exe --out out/speed
-          python3 tools/run_vm.py --image build/image --program out/speed.exe --out out/speed-without --kernel=modprobe.blacklist=ntsync
-          grep '^# ntsync = yes' out/speed/results.txt && grep '^# ntsync = no' out/speed-without/results.txt
-          for results in out/speed/results.txt out/speed-without/results.txt; do test "$(grep -c ' = .*microseconds' $results)" = 3; done
-          {
-            echo; echo '## How long threads wait for each other'; echo
-            echo '| Measurement | With NTSYNC | Without |'; echo '|---|---|---|'
-            paste -d= <(grep ' = .*microseconds' out/speed/results.txt) <(grep ' = .*microseconds' out/speed-without/results.txt) | awk -F' *= *' '{print "| " $1 " | " $2 " | " $4 " |"}'
-          } | tee -a out/report/README.md >> "$GITHUB_STEP_SUMMARY"
-      - name: Use the desktop
-        run: |
-          mkdir -p out/files && cp out/window.exe out/*.lnk out/files/ && cp --sparse=always build/image/root.img build/used.img
-          python3 tools/operate_vm.py --image build/image --steps tests/desktop/use.txt --files out/files --out out/use --disk build/used.img
-          fsck.ext4 -fn build/used.img
-          python3 tools/operate_vm.py --image build/image --steps tests/desktop/again.txt --out out/again --disk build/used.img --size 1920x1080
-          { echo; echo '## Measurements'; echo; sed 's/^/- /' out/use/measures.txt; grep -h 'memory in use = [0-9]' out/use/steps.txt | sed 's/^ */- /'; } | tee -a out/report/README.md >> "$GITHUB_STEP_SUMMARY"
-      - name: Start a 32-bit program, and see that Wine uses NTSYNC
-        run: |
-          mkdir -p out/files32 && cp out/window32.exe out/files32/
-          python3 tools/operate_vm.py --image build/image --steps tests/desktop/wine.txt --files out/files32 --out out/wine
-      - name: Try to break the desktop
-        run: |
-          python3 tests/desktop/giant-icon.py out/files/giant.exe
-          python3 tools/operate_vm.py --image build/image --steps tests/desktop/robust.txt --files out/files --out out/robust
-      - name: Build with another name
-        run: |
-          python3 -c 'import json; brand = json.load(open("branding/branding.json")); brand.update(name="Example", id="example"); json.dump(brand, open("build/example.json", "w"))'
-          BRANDING=$PWD/build/example.json bash image/build.sh build/example > build/example.log
-          python3 tools/operate_vm.py --image build/example --steps tests/desktop/name.txt --out out/name
-      - name: Operate a program with the mouse and the keyboard
-        run: |
-          before=$(sha256sum build/image/root.img)
-          python3 tools/operate_vm.py --image build/image --steps tests/desktop/editor.txt --out out/editor
-          test "$before" = "$(sha256sum build/image/root.img)"
-      - name: A step that fails stops the run
-        run: |
-          if python3 tools/operate_vm.py --image build/image --steps tests/desktop/failing.txt --out out/failing; then exit 1; fi
-          grep 'PROBLEM at line 4: run echo two; false: the command failed' out/failing/steps.txt
-          test -s out/failing/problem.png
-          if python3 tools/operate_vm.py --image build/image --steps tests/desktop/never.txt --out out/never; then exit 1; fi
-          grep 'PROBLEM at line 2: until 2 test -e /never: it did not succeed within 2 seconds' out/never/steps.txt
+          mkdir -p build/less/build && cp -r branding desktop image tools wine VERSION build/less/ && cp -r build/wine build/less/build/
+          sed -i '/^libodbc2$/d' build/less/image/packages.txt
+          if bash build/less/image/build.sh build/less/image-without > build/less.log 2>&1; then exit 1; fi
+          grep '^check-libraries: ' build/less.log | tee out/missing-library.txt
+          grep 'image/packages.txt: libodbc.so.2$' out/missing-library.txt
+          rm -rf build/less
       - uses: actions/upload-artifact@v7
         if: always()
         with:

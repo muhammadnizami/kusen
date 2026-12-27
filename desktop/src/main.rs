@@ -17,6 +17,7 @@ mod start;
 use api::*;
 use logic::{Direction, Grid};
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::mem::{size_of, zeroed};
 use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
@@ -57,6 +58,8 @@ struct State {
     items: Vec<Item>,
     selected: Option<usize>,
     minimised: Vec<Minimised>,
+    /// Windows that have been on the screen since they opened. Unknown at the first look.
+    placed: Option<HashSet<usize>>,
     strip: Handle,
     font: Handle,
 }
@@ -64,7 +67,7 @@ struct State {
 thread_local! {
     static STATE: RefCell<State> = RefCell::new(State {
         product: [String::new(), String::new()], nobody_active: 0,
-        folder: PathBuf::new(), items: Vec::new(), selected: None, minimised: Vec::new(),
+        folder: PathBuf::new(), items: Vec::new(), selected: None, minimised: Vec::new(), placed: None,
         strip: null_mut(), font: null_mut(),
     });
 }
@@ -164,7 +167,8 @@ unsafe extern "system" fn collect(window: Handle, list: isize) -> i32 {
     1
 }
 
-/// Visible and minimised windows of other programs, without tool windows such as tooltips and menus.
+/// Visible and minimised windows of other programs, without tooltips, menus and the like:
+/// tool windows count only if they have a title bar.
 fn program_windows() -> Vec<Handle> {
     let mut windows: Vec<Handle> = Vec::new();
     unsafe {
@@ -173,10 +177,15 @@ fn program_windows() -> Vec<Handle> {
         windows.retain(|&window| {
             let mut process = 0;
             GetWindowThreadProcessId(window, &mut process);
-            process != own && IsWindowVisible(window) != 0 && GetWindowLongW(window, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW == 0
+            process != own && IsWindowVisible(window) != 0
+                && (GetWindowLongW(window, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW == 0 || has_title_bar(window))
         });
     }
     windows
+}
+
+fn has_title_bar(window: Handle) -> bool {
+    unsafe { GetWindowLongW(window, GWL_STYLE) as u32 & WS_CAPTION == WS_CAPTION }
 }
 
 fn title(window: Handle) -> String {
@@ -189,10 +198,14 @@ fn title(window: Handle) -> String {
 fn look_at_windows() {
     let screen = screen();
     let mut minimised = Vec::new();
+    let before = with(|state| state.placed.take());
+    let mut placed = HashSet::new();
     for window in program_windows() {
         unsafe {
             let hangs = IsHungAppWindow(window) != 0;
-            let has_title_bar = GetWindowLongW(window, GWL_STYLE) as u32 & WS_CAPTION == WS_CAPTION;
+            let has_title_bar = has_title_bar(window);
+            // After a crash of the desktop, open windows stay where the user put them.
+            let just_opened = before.as_ref().is_some_and(|before| !before.contains(&(window as usize)));
             if IsIconic(window) != 0 || hangs && has_title_bar {
                 // Nobody can tell whether a window that hangs is minimised, so it is always listed.
                 minimised.push(Minimised { window, title: if hangs { "Not responding: " } else { "" }.to_string() + &title(window) });
@@ -200,9 +213,13 @@ fn look_at_windows() {
             let mut at = Rect::default();
             // While a button is down, somebody may be moving the window.
             if hangs || !has_title_bar || IsIconic(window) != 0 || IsZoomed(window) != 0 || GetAsyncKeyState(VK_LBUTTON) < 0 || GetWindowRect(window, &mut at) == 0 {
+                if !just_opened {
+                    placed.insert(window as usize);
+                }
                 continue;
             }
-            if let Some((x, y)) = logic::rescue([at.left, at.top, at.right, at.bottom], screen) {
+            placed.insert(window as usize);
+            if let Some((x, y)) = logic::rescue([at.left, at.top, at.right, at.bottom], screen, just_opened) {
                 // Without waiting, in case it starts to hang now.
                 SetWindowPos(window, null_mut(), x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
             }
@@ -213,6 +230,7 @@ fn look_at_windows() {
         let changed = state.minimised.len() != minimised.len()
             || state.minimised.iter().zip(&minimised).any(|(a, b)| a.window != b.window || a.title != b.title);
         state.minimised = minimised;
+        state.placed = Some(placed);
         (changed, state.strip, state.minimised.len() as i32)
     });
     if changed {
@@ -365,6 +383,7 @@ unsafe extern "system" fn desktop_procedure(window: Handle, message: u32, wide: 
             let (width, height) = desktop_size();
             SetWindowPos(window, HWND_BOTTOM, 0, 0, width, height, SWP_NOACTIVATE);
             InvalidateRect(window, null(), 0);
+            with(|state| state.minimised.clear()); // so that the strip moves at the next look
         }
         // The desktop stays behind everything, and Alt+F4 does not close it.
         WM_WINDOWPOSCHANGING => (*(long as *mut WindowPosition)).insert_after = HWND_BOTTOM,

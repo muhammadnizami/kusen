@@ -30,7 +30,8 @@ KEYS = {
     "Stripe key": ["sk" + "_live_" + A1, "rk" + "_live_" + A1, "sk" + "_test_" + A1, "wh" + "sec_" + A1],
     "session token": ["ey" + "J" + A1 + ".ey" + "J" + A1 + ".x"],
     "authorization header": ["Author" + "ization: Bearer " + A1, "-H 'author" + "ization: Basic " + A1 + "'",
-                             "Author" + "ization: token " + A1, "headers['Author" + "ization'] = 'Bearer " + A1 + "'"],
+                             "Author" + "ization: token " + A1, "headers['Author" + "ization'] = 'Bearer " + A1 + "'",
+                             "Author" + "ization: Digest username=\"me\", response=\"" + A1 + '"', "Author" + "ization: Negotiate " + A1],
 }
 PASSWORDS = [form.replace("PW", PASS).replace("VALUE", WORD) for form in (
     "PW = 'correct-horse-battery'", '"PW": "correct-horse"', "'PW' => 'correct-horse'", 'PW := "correct-horse"',
@@ -45,6 +46,8 @@ PASSWORDS = [form.replace("PW", PASS).replace("VALUE", WORD) for form in (
     "<add key='PW' value='correct-horse'/>", "to" + "ken = VALUE", "api_" + "key: VALUE", "api" + "key = VALUE", "access-" + "key = VALUE",
     "pass" + "wd = VALUE", "pw" + "d = VALUE", "<PW>correct-horse</PW>", "Server=db;User Id=me;PW=correct;", "PW=correct;Server=db",
     "host=db user=me PW=correct dbname=x", "tool --PW VALUE --more", "tool --PW=VALUE more",
+    "<add key='PW' value='abc1234'/>", "tool --PW 'correct-horse'", "host=db sec" + "ret=correct;", "pass" + "wd=correct;Ser" + "ver=db",
+    "uid=me to" + "ken=correct", "db://" + "me:pa$$word" + "@localhost/x", "db://" + "me:pass{w}<rd" + "@localhost/x",
     "db://" + "me:hunter2" + "@localhost/x", "redis://" + ":hunter2" + "@localhost/0")]
 FOLDERS = [form.replace("NAME", "janedoe") for form in (
     "C:\\Users\\NAME\\x", "C:\\\\Users\\\\NAME", "/c/Users/NAME/x", "in /home/NAME/x", "C:\\users\\NAME", "C:\\USERS\\NAME",
@@ -85,7 +88,8 @@ class CheckFile(unittest.TestCase):
             "| " + PASS + " | the word that is typed at the start |", "**" + PASS + ":** ask your admin", "f(" + PASS + "=value2long)",
             "tool --" + PASS + " \"$SECRET_1\" --token ${{ secrets.X1 }}", "--" + "token-count 12345678",
             PASS + " = '%SECRET_1%'", "<" + PASS + "></" + PASS + ">", "Author" + "ization: Bearer $TOKEN",
-            "C:\\Users\\All Users", "token = 0x00000008", "api_" + "key = 'YOUR_API_KEY'",
+            "C:\\Users\\All Users", "token = 0x00000008", "https://me:$SECRET" + "@localhost and https://me:<" + PASS + ">@localhost and https://me:{secret}" + "@localhost",
+            "connect host=db tok" + "en=secret", "tool --" + PASS + " '%SECRET_1%' and --" + PASS + " 'your_secret'", "Author" + "ization: only administrators can do this", "api_" + "key = 'YOUR_API_KEY'",
         ])
         self.assertEqual(guard.check_file("a.md", text.encode()), [])
         self.assertEqual(guard.check_file("a.md", b"MZ is how a Windows program starts"), [])
@@ -112,6 +116,9 @@ class CheckFile(unittest.TestCase):
     def test_colours_and_marks_do_not_hide_anything(self):
         split = "\x1b[1;31m" + TOKEN[:9] + "\x1b[m" + TOKEN[9:]
         self.assertFinds("line 2: looks like a GitHub token", "a.log", ("x\n" + split).encode())
+        for line in [line for forms in KEYS.values() for line in forms] + PASSWORDS + FOLDERS + [ADDRESS]:
+            for text in ("\x1b[1;31m" + line + "\x1b[m", line[:len(line) // 2] + "\x1b[1m" + line[len(line) // 2:]):
+                self.assertTrue(guard.check_file("a.log", text.encode()), repr(text))
         for colour in ("\x1b[38:5:1m", "\x1b(B\x1b[m", "\x1b]0;title\x07", "\x1b]8;;https://x.test\x1b\\"):
             for text in (colour + TOKEN, TOKEN[:9] + colour + TOKEN[9:]):
                 self.assertFinds("GitHub token", "a.log", text.encode())

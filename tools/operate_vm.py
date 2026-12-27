@@ -14,6 +14,7 @@ import binascii
 import json
 import pathlib
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -345,9 +346,10 @@ def main():
     size = tuple(int(length) for length in args.size.split("x"))
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    for old in [*out.glob("*.png"), out / "steps.txt", out / "console.log", out / "measures.txt"]:
+    for old in [*out.glob("*.png"), out / "steps.txt", out / "console.log", out / "measures.txt", out / "job.img"]:
         if old.exists():
             old.unlink()  # results of an earlier run could be taken for new ones
+    shutil.rmtree(str(out / "job"), ignore_errors=True)
     try:
         steps = read_steps(args.steps.read_text(encoding="utf-8"), size)
     except ValueError as problem:

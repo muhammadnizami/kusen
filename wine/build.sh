@@ -18,6 +18,11 @@ stop() { echo "wine/build.sh: $*" >&2; exit 1; }
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 name=wine-$VERSION.tar.xz
+for change in "$here"/patches/*.patch; do
+  about=$(sed '/^--- /,$d' "$change")
+  [[ $(basename "$change") =~ ^[0-9]{4}- ]] && grep -q '^Work item: https' <<< "$about" && grep -q '^Test: .' <<< "$about" ||
+    stop "$(basename "$change") has no number, or does not say its work item and its test"
+done
 # Linux 6.12 already has this file, but not everything in it. Wine would leave NTSYNC out without a word.
 printf '#include <linux/ntsync.h>\n#ifdef NTSYNC_IOC_EVENT_READ\ncomplete\n#endif\n' | gcc -E - 2> /dev/null | grep -qx complete ||
   stop "the kernel headers are too old for NTSYNC, install linux-libc-dev from backports"

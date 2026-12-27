@@ -34,10 +34,11 @@ LABELS = {
 REQUIRED = ("system", "version", "probe")
 REQUIRED_OURS = (*REQUIRED, "kernel", "wine")
 ERRORS = {
-    2: "file not found", 3: "folder not found", 5: "access denied",
+    2: "file not found", 3: "folder not found", 5: "access denied", 6: "invalid handle",
     18: "no more files", 32: "in use by another program", 80: "file exists",
     87: "invalid value", 123: "invalid name", 126: "library not found",
     127: "function not found", 145: "folder not empty", 183: "already exists",
+    193: "not a program", 216: "for another kind of computer",
     203: "variable not found", 487: "invalid address", 1113: "invalid text",
 }
 
@@ -52,6 +53,8 @@ def read_results(path, system):
         target = results
         if not line:
             continue
+        if "finished" in details:
+            problems.append("There are lines after the end on %s." % system)
         if line.startswith("#"):
             target, name = details, name[1:].strip()
         if not name or not separator and line != "# finished":
@@ -65,8 +68,6 @@ def read_results(path, system):
             problems.append("Line %d from %s has damaged characters." % (number, system))
         elif target is results and not value.strip():
             problems.append("Line %d from %s has no answer." % (number, system))
-        if target is results and "finished" in details:
-            problems.append("There are lines after the end on %s." % system)
     return details, results, problems
 
 
@@ -147,7 +148,7 @@ def table(header, rows):
     return lines + ["| %s |" % " | ".join(row) for row in rows]
 
 
-def write_report(windows, ours, details, explained, known, verdicts, problems, source, output):
+def write_report(windows, ours, details, explained, known, verdicts, problems, source, about, output):
     header = ("Case", "What was tried", "Windows", NAME, "Result")
 
     def row(case, result):
@@ -157,7 +158,7 @@ def write_report(windows, ours, details, explained, known, verdicts, problems, s
     different = [case for case, verdict in verdicts.items() if verdict != SAME]
     summary = ["%d of %d cases behave the same." % (same, len(verdicts)), "Known differences: %d." % listed]
     lines = [
-        "# Comparison report: Windows and " + NAME, "",
+        "# Comparison report: Windows and " + NAME + (", " + about if about else ""), "",
         " ".join(["**%s.**" % ("FAIL" if problems else "PASS"), *summary, *problems]), "",
         "One test program ran on both systems. It tries small things that Windows programs do, "
         "such as opening a file that does not exist, and writes down what happened. "
@@ -189,6 +190,7 @@ def main():
     parser.add_argument("--summary", type=pathlib.Path, help="also add the report to this file, for the page of a GitHub run")
     parser.add_argument("--cases", default=folder / "cases.json")
     parser.add_argument("--known", default=folder / "known-differences.json")
+    parser.add_argument("--about", default="", help="what the title says after the two systems, for example '32-bit programs'")
     parser.add_argument("--commit", default="unknown", help="commit that was tested")
     parser.add_argument("--run", help="web address of the run")
     args = parser.parse_args()
@@ -214,7 +216,7 @@ def main():
     source = "Compared on %s. Commit: `%s`.%s" % (
         datetime.datetime.now(datetime.timezone.utc).strftime("%d %B %Y at %H:%M UTC"),
         args.commit, " [The run on GitHub](%s)." % args.run if args.run else "")
-    parts = (windows, ours, details, explained, known, verdicts, problems, source)
+    parts = (windows, ours, details, explained, known, verdicts, problems, source, args.about)
     output = "The complete output of each system: [Windows](%s) and [%s](%s)." % (windows_file.name, NAME, our_file.name)
     args.report.write_text(write_report(*parts, output), encoding="utf-8", errors="backslashreplace")
     if args.summary:

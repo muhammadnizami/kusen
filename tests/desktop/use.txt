@@ -1,5 +1,6 @@
-# FSD 002, checks C1 to C5 and C7 to C13, at 1280 x 800. The icons are sorted by name:
-# broken 52, crash 156, forbidden 260, hang 364, normal 468, outside 572, without-library 676 (pixels from the top).
+# FSD 002, checks C1 to C5 and C7 to C14, at 1280 x 800. The icons are sorted by name:
+# broken 52, crash 156, edge 260, forbidden 364, hang 468, normal 572, outside 676 (pixels from the top),
+# and in the second column tool 52, without-library 156. check_pictures.py compares the pictures afterwards.
 
 # C1: nobody touches the machine.
 until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
@@ -7,6 +8,7 @@ measure from power-on to the desktop
 still 20
 picture C1-desktop
 run free -m | awk '/^Mem/ {print "memory in use = " $3 " MB"}'
+run echo "open files = $(ls /proc/[0-9]*/fd 2> /dev/null | grep -c '^[0-9]')"
 
 # C2: icons come and go within two seconds.
 run cp /run/job/files/window.exe /home/user/Desktop/normal.exe
@@ -16,12 +18,12 @@ run rm /home/user/Desktop/normal.exe
 wait 2
 picture C2-icon-gone
 
-run cd /home/user/Desktop; for n in crash forbidden hang normal outside; do cp /run/job/files/window.exe $n.exe; done; echo "This is a text file" > broken.exe; LC_ALL=C sed "s/kernel32\.dll/missing0.dll/Ig" normal.exe > without-library.exe; cmp -s normal.exe without-library.exe && exit 1; chown user *; sha256sum * > /run/before; cat /run/before
+run cd /home/user/Desktop; for n in crash edge forbidden hang normal outside tool; do cp /run/job/files/window.exe $n.exe; done; echo "This is a text file" > broken.exe; LC_ALL=C sed "s/kernel32\.dll/missing0.dll/Ig" normal.exe > without-library.exe; cmp -s normal.exe without-library.exe && exit 1; chown user *; sha256sum * > /run/before; cat /run/before
 wait 2
 
 # C3: start with the mouse, then move, resize, minimise, restore and close.
 mark
-double-click 50 468
+double-click 50 572
 until 30 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
 measure first start of a program
 wait 2
@@ -43,6 +45,13 @@ run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindo
 expect Position: 505,330
 expect Geometry: 572x286
 picture C3-resized
+# R18: maximise with the button, and back with a double-click on the title bar.
+click 1041 287
+until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 <= 10 && $8 >= 1260 && $10 >= 730)} END {exit !good}'
+wait 1
+picture C14-maximised
+double-click 640 15
+until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 == 505 && $6 == 330 && $8 == 572 && $10 == 286)} END {exit !good}'
 # A click on the background must not hide the window.
 click 1200 100
 wait 1
@@ -62,14 +71,23 @@ until 2 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
 until 5 ! pgrep -f 'normal[.]exe'
 picture C3-closed
 
-# C4: the keyboard only. The icon that was started last is still selected.
-click 50 260
-keys down
-keys down
+# R17: the second start, measured like the first one. Each request to Wine's shared part is one read.
+run awk '/^syscr/ {print $2}' /proc/$(pgrep -x wineserver)/io > /run/requests
 mark
-keys ret
+double-click 50 572
 until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
 measure second start of the same program
+wait 1
+run echo "requests to the shared part of Wine during the second start = $(($(awk '/^syscr/ {print $2}' /proc/$(pgrep -x wineserver)/io) - $(cat /run/requests)))"
+keys alt+f4
+until 5 ! pgrep -f 'normal[.]exe'
+
+# C4: the keyboard only.
+click 50 364
+keys down
+keys down
+keys ret
+until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' windowmove --sync 500 450
 wait 1
 picture C4-keyboard
@@ -79,19 +97,25 @@ double-click 50 52
 until 10 . /etc/os-release; env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
 wait 1
 picture C5-message
+run runuser -u user -- env HOME=/home/user DISPLAY=:0 WINEDEBUG=-all wine /run/job/files/look.exe | tr -d '\r'
+expect broken.exe cannot start.
+expect It is not a Windows program.
 keys ret
 until 5 . /etc/os-release; ! env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
 
 # C5 again: a program that needs a library that is not there.
-double-click 50 676
+double-click 150 156
 until 10 . /etc/os-release; env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
 wait 1
 picture C5-missing-library
+run runuser -u user -- env HOME=/home/user DISPLAY=:0 WINEDEBUG=-all wine /run/job/files/look.exe | tr -d '\r'
+expect without-library.exe cannot start.
+expect A library that it needs is missing.
 keys ret
 until 5 . /etc/os-release; ! env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
 
 # C10: one program crashes and one hangs. The third one and the desktop go on.
-double-click 50 364
+double-click 50 468
 until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang$'
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang$' windowmove --sync 200 100
 double-click 50 156
@@ -107,24 +131,44 @@ picture C10-closing
 click 586 259
 until 10 ! pgrep -f 'hang[.]exe'
 until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang'
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+# The third program does not only stay visible, it also reacts.
+click 600 600
+until 5 grep 'normal: clicked' /home/user/.wine/drive_c/test-record.txt
 picture C10-closed
 
 # C13: a program tries to change a file of the system.
 run sha256sum /etc/hostname > /run/hostname
-double-click 50 260
+double-click 50 364
 until 10 grep 'forbidden: ' /home/user/.wine/drive_c/test-record.txt | grep -v open
 run grep refused /home/user/.wine/drive_c/test-record.txt && sha256sum -c /run/hostname
 keys alt+f4
 until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: forbidden$'
 
 # C12: a program asks for a place outside the screen.
-double-click 50 572
+double-click 50 676
 wait 3
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: outside$' getwindowgeometry
-# Inside 1280 x 800, title bar included.
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: outside$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 >= 0 && $6 >= 0 && $4 + $8 <= 1290 && $6 <= 780)} END {exit !good}'
+# Inside 1280 x 800. The title bar is the 30 pixels above.
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: outside$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 >= 0 && $6 >= 30 && $4 + $8 <= 1280 && $6 <= 780)} END {exit !good}'
 picture C12-outside
+# One that opens with its close button outside, and a small tool window.
+double-click 50 260
+wait 3
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: edge$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 >= 0 && $6 >= 30 && $4 + $8 <= 1280 && $6 <= 780)} END {exit !good}'
+picture C12-edge
+keys alt+f4
+until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: edge$'
+double-click 150 52
+wait 3
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: tool$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 >= 0 && $6 >= 30 && $4 + $8 <= 1280 && $6 <= 780)} END {exit !good}'
+run pkill -f 'Desktop.tool[.]exe'
+
+# C14: Alt+Tab goes to the window that was used before.
+click 600 600
+click 1000 700
+until 5 env DISPLAY=:0 xdotool getactivewindow getwindowname | grep -x 'Test: outside'
+keys alt+tab
+until 5 env DISPLAY=:0 xdotool getactivewindow getwindowname | grep -x 'Test: normal'
 
 # C11: the desktop itself is stopped.
 run pgrep -f 'desktop[.]exe' > /run/desktop; cat /run/desktop; pkill -9 -f 'desktop[.]exe'
@@ -136,5 +180,7 @@ run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
 picture C11-back
 run cd /home/user/Desktop && sha256sum * | diff /run/before -
 run ps -eo user,args | grep '[.]exe'
+# For again.txt: the files may not change, and a setting changed just before switching off is kept (FSD 005, C16).
+run cp /run/before /root/before && runuser -u user -- env HOME=/home/user DISPLAY=:0 WINEDEBUG=-all wine reg add 'HKCU\Software\Test' /v kept /d yes /f
 power-button
 off 20

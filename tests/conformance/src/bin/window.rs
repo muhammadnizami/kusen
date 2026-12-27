@@ -1,14 +1,14 @@
-//! A window that behaves well, hangs, crashes or draws in 3D, for the desktop
-//! tests (FSD 002, R13 to R15). Written from Microsoft's public documentation.
+//! A window that behaves well, hangs, crashes or opens in odd places, for the desktop
+//! tests (FSD 002, R13 to R16). Written from Microsoft's public documentation.
 //!
-//! Usage: window.exe normal|hang|crash|draw|outside|full-crash|without-title|forbidden [X Y]
-//! Without options, the name of the file says what to do, so that a double-click can start each kind.
+//! The name of the file says what it does, so that a double-click can start each kind:
+//! normal, hang, crash, full-crash, without-title, forbidden, outside, edge or tool.
 #![allow(non_snake_case)]
 #![windows_subsystem = "windows"] // no console window in front of it
 
 use std::ffi::c_void;
 use std::io::Write;
-use std::mem::{size_of, zeroed};
+use std::mem::zeroed;
 use std::ptr::{null, null_mut};
 use std::time::{Duration, Instant};
 
@@ -38,19 +38,6 @@ struct Message {
     point: [i32; 2],
 }
 
-#[repr(C)]
-struct PixelFormat {
-    size: u16,
-    version: u16,
-    flags: u32,
-    kind: u8,
-    colour_bits: u8,
-    other: [u8; 13],
-    depth_bits: u8,
-    rest: [u8; 4],
-    masks: [u32; 3],
-}
-
 #[link(name = "user32")]
 extern "system" {
     fn RegisterClassW(class: *const WindowClass) -> u16;
@@ -61,37 +48,19 @@ extern "system" {
     fn DispatchMessageW(message: *const Message) -> isize;
     fn PostQuitMessage(code: i32);
     fn LoadCursorW(instance: Handle, name: *const u16) -> Handle;
-    fn GetDC(window: Handle) -> Handle;
-}
-
-#[link(name = "gdi32")]
-extern "system" {
-    fn ChoosePixelFormat(context: Handle, format: *const PixelFormat) -> i32;
-    fn SetPixelFormat(context: Handle, number: i32, format: *const PixelFormat) -> i32;
-    fn SwapBuffers(context: Handle) -> i32;
-}
-
-#[link(name = "opengl32")]
-extern "system" {
-    fn wglCreateContext(context: Handle) -> Handle;
-    fn wglMakeCurrent(context: Handle, drawing: Handle) -> i32;
-    fn glClearColor(red: f32, green: f32, blue: f32, alpha: f32);
-    fn glClear(mask: u32);
-    fn glBegin(mode: u32);
-    fn glEnd();
-    fn glColor3f(red: f32, green: f32, blue: f32);
-    fn glVertex2f(x: f32, y: f32);
-    fn glRotatef(angle: f32, x: f32, y: f32, z: f32);
-    fn glGetString(name: u32) -> *const i8;
 }
 
 const WM_DESTROY: u32 = 0x2;
 const WM_QUIT: u32 = 0x12;
+const WM_LBUTTONDOWN: u32 = 0x201;
 
 unsafe extern "system" fn procedure(window: Handle, message: u32, wide: usize, long: isize) -> isize {
     if message == WM_DESTROY {
         PostQuitMessage(0);
         return 0;
+    }
+    if message == WM_LBUTTONDOWN {
+        say("clicked"); // so that a test can see that the program still reacts
     }
     DefWindowProcW(window, message, wide, long)
 }
@@ -101,18 +70,15 @@ fn wide(text: &str) -> Vec<u16> {
 }
 
 fn mode() -> String {
-    std::env::args().nth(1).unwrap_or_else(|| {
-        let file = std::env::current_exe().expect("no name");
-        file.file_stem().expect("no name").to_string_lossy().into_owned()
-    })
+    let file = std::env::current_exe().expect("no name");
+    file.file_stem().expect("no name").to_string_lossy().into_owned()
 }
 
-/// Writes to the file named in TEST_RECORD. The desktop does not pass on what a program prints.
+/// Writes to a file, because the desktop does not pass on what a program prints.
 fn say(line: &str) {
     let mode = mode();
     let line = format!("{mode}: {line}");
-    let path = std::env::var_os("TEST_RECORD").unwrap_or_else(|| r"C:\test-record.txt".into());
-    let mut file = std::fs::OpenOptions::new().create(true).append(true).open(path).expect("cannot open the record");
+    let mut file = std::fs::OpenOptions::new().create(true).append(true).open(r"C:\test-record.txt").expect("cannot open the record");
     writeln!(file, "{line}").expect("cannot write the record");
 }
 
@@ -141,38 +107,15 @@ fn answer_for(seconds: u64) -> bool {
     true
 }
 
-fn draw(window: Handle) {
-    unsafe {
-        let context = GetDC(window);
-        // Draw to a window, support OpenGL, two buffers; 32 bits of colour, 24 of depth.
-        let format = PixelFormat { size: size_of::<PixelFormat>() as u16, version: 1, flags: 0x4 | 0x20 | 0x1, colour_bits: 32, depth_bits: 24, ..zeroed() };
-        assert!(SetPixelFormat(context, ChoosePixelFormat(context, &format), &format) != 0, "no pixel format");
-        let drawing = wglCreateContext(context);
-        assert!(wglMakeCurrent(context, drawing) != 0, "no 3D context");
-        say(&format!("draws with {}", std::ffi::CStr::from_ptr(glGetString(0x1F01)).to_string_lossy()));
-        glClearColor(0.1, 0.1, 0.3, 1.0);
-        let (start, mut pictures) = (Instant::now(), 0);
-        while start.elapsed() < Duration::from_secs(10) && answer_messages() {
-            glClear(0x4000);
-            glRotatef(1.0, 0.0, 0.0, 1.0);
-            glBegin(4);
-            for (red, x, y) in [(1.0, 0.0, 0.8), (0.0, -0.7, -0.5), (0.5, 0.7, -0.5)] {
-                glColor3f(red, 1.0 - red, 0.5);
-                glVertex2f(x, y);
-            }
-            glEnd();
-            SwapBuffers(context);
-            pictures += 1;
-        }
-        say(&format!("{:.0} pictures per second", pictures as f64 / start.elapsed().as_secs_f64()));
-    }
-}
-
 fn main() {
-    let options: Vec<String> = std::env::args().skip(1).collect();
     let mode = mode();
-    let anywhere = if mode == "outside" { 20000 } else { i32::MIN };
-    let place = |n: usize| options.get(n).map_or(anywhere, |text| text.parse().expect("not a number"));
+    // Outside the screen, at its right edge with the close button outside, or wherever the system likes.
+    let (x, y) = match mode.as_str() {
+        "outside" | "tool" => (20000, 20000),
+        "edge" => (1150, 300),
+        "full-crash" => (0, 0),
+        _ => (i32::MIN, i32::MIN),
+    };
     let name = wide("TestWindow");
     let window = unsafe {
         let class = WindowClass { procedure, name: name.as_ptr(), background: 6 as Handle, cursor: LoadCursorW(null_mut(), 32512 as *const u16), ..zeroed_class() };
@@ -183,13 +126,12 @@ fn main() {
             "without-title" => (0x900A_0000, 480, 320),
             _ => (0x10CF_0000, 480, 320),
         };
-        let place = |n| if mode == "full-crash" { 0 } else { place(n) };
-        CreateWindowExW(0, name.as_ptr(), wide(&format!("Test: {mode}")).as_ptr(), style, place(1), place(2), width, height, null_mut(), null_mut(), null_mut(), null())
+        let extended_style = if mode == "tool" { 0x80 } else { 0 };
+        CreateWindowExW(extended_style, name.as_ptr(), wide(&format!("Test: {mode}")).as_ptr(), style, x, y, width, height, null_mut(), null_mut(), null_mut(), null())
     };
     assert!(!window.is_null(), "no window");
     say("open");
     match mode.as_str() {
-        "draw" => draw(window),
         "hang" => {
             answer_for(3);
             say("hangs now");

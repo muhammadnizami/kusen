@@ -72,7 +72,7 @@ class CommandLine(unittest.TestCase):
     def write(self, name, content):
         (self.folder / name).write_bytes(content.encode("utf-8", "surrogateescape"))
 
-    def compare(self, windows, ours, known=None, explained=None):
+    def compare(self, windows, ours, known=None, explained=None, more=()):
         """Returns the exit code, the report and what was printed."""
         self.write("windows.txt", windows)
         self.write("ours.txt", ours)
@@ -81,7 +81,7 @@ class CommandLine(unittest.TestCase):
         done = subprocess.run(
             [sys.executable, compare.__file__, "--windows", "windows.txt", "--ours", "ours.txt",
              "--cases", "cases.json", "--known", "known.json", "--report", "report/README.md",
-             "--summary", "summary.md", "--commit", "abc", "--run", "https://x.test/1"],
+             "--summary", "summary.md", "--commit", "abc", "--run", "https://x.test/1", *more],
             cwd=str(self.folder), env={**os.environ, "PYTHONIOENCODING": "ascii"},
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         report = self.report.read_text(encoding="utf-8") if self.report.exists() else ""
@@ -97,6 +97,15 @@ class CommandLine(unittest.TestCase):
         code, report, _ = self.compare(WINDOWS, GOOD)
         self.assertEqual(code, 0)
         self.assertIn("**PASS.** 2 of 2", report)
+
+    def test_report_says_which_programs_it_is_about(self):
+        for text in (self.compare(WINDOWS, GOOD, more=("--about", "32-bit programs"))[1], (self.folder / "summary.md").read_text(encoding="utf-8")):
+            self.assertIn("# Comparison report: Windows and %s, 32-bit programs\n" % compare.NAME, text)
+
+    def test_every_error_in_the_list_of_differences_is_explained(self):
+        for name in ("known-differences.json", "known-differences-32-bit.json"):
+            text = (compare.ROOT / "tests" / "conformance" / name).read_text(encoding="utf-8")
+            self.assertEqual([number for number in re.findall(r'"error (\d+)"', text) if int(number) not in compare.ERRORS], [], name)
 
     def test_c6_report_explains_a_difference(self):
         self.assertFails(WINDOWS, GOOD.replace("error 2", "error 32"), "1 of 2", "`a.two`",
@@ -203,6 +212,8 @@ class CommandLine(unittest.TestCase):
 
     def test_lines_after_the_end_fail(self):
         self.assertFails("# finished\n" + WINDOWS.replace("# finished\n", ""), GOOD, "after the end on Windows")
+        self.assertFails(WINDOWS + "# extra = 1\n", GOOD, "after the end on Windows")
+        self.assertFails(WINDOWS, GOOD + "# extra = 1\n", "after the end on " + compare.NAME)
 
     def test_empty_entries_in_the_lists_fail_with_a_report(self):
         for known, explained, reason in (({"a.two": {**KNOWN["a.two"], "reason": None}}, None, compare.NO_REASON),
@@ -249,8 +260,17 @@ class CaseList(unittest.TestCase):
     def test_c9_the_run_checks_that_the_probe_does_not_judge(self):
         # Only a real run shows what the probe writes, so the check itself is in the workflow.
         workflow = (compare.ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
-        self.assertNotIn("needs: tools", workflow)  # R9: the comparison also runs when these tests fail
         self.assertIn("grep -iwE 'pass|passed|fail|failed' out/results.txt", workflow)
+
+    def test_r9_no_other_test_can_keep_the_comparison_from_running(self):
+        workflow = (compare.ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+        jobs = {job.partition(":")[0]: job for job in re.split(r"(?m)^  (?=\w+:$)", workflow.partition("\njobs:\n")[2])}
+        self.assertEqual(re.findall(r"needs: (.*)", jobs["compare"]), ["[windows, wine]"])
+        for name in ("windows", "wine"):
+            self.assertNotIn("needs:", jobs[name])
+            self.assertNotIn("cargo test", jobs[name])
+        before = re.findall(r"- name: (.*)", jobs["compare"].partition("- name: Compare with Windows")[0])
+        self.assertEqual(before, ["Install the build tools", "Build the test image", "Run the probe in the virtual machine"])
 
     def test_known_differences_are_complete(self):
         known = json.loads((self.folder / "known-differences.json").read_text(encoding="utf-8"))

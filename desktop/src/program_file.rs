@@ -102,7 +102,7 @@ impl Resources<'_> {
 
 fn find(resources: &Resources, size: usize) -> Option<Vec<u8>> {
     let group = resources.get(GROUPS, None)?;
-    let choices: Vec<(usize, usize, u32)> = (0..two(group, 4)?)
+    let mut choices: Vec<(usize, usize, u32)> = (0..two(group, 4)?)
         .map_while(|n| {
             let at = 6 + n * 14;
             let width = match *group.get(at)? { 0 => 256, width => width as usize };
@@ -110,9 +110,9 @@ fn find(resources: &Resources, size: usize) -> Option<Vec<u8>> {
         })
         .collect();
     // The smallest one that is big enough, otherwise the biggest. Then the one with most colours.
-    let best = choices.iter().min_by_key(|(width, bits, _)| (*width < size, width.abs_diff(size), usize::MAX - bits))?;
-    let picture = resources.get(PICTURES, Some(best.2))?;
-    is_complete(picture).then(|| picture.to_vec())
+    choices.sort_by_key(|(width, bits, _)| (*width < size, width.abs_diff(size), usize::MAX - bits));
+    // If one is damaged, the next best.
+    choices.iter().filter_map(|choice| resources.get(PICTURES, Some(choice.2))).find(|picture| is_complete(picture)).map(<[u8]>::to_vec)
 }
 
 /// Pictures bigger than this, in pixels, are refused. A small file can hold one that needs
@@ -228,6 +228,14 @@ mod tests {
             assert_eq!(picture(path, 16), Some(bitmap(16, 1)));
             assert!(picture(path, 64).unwrap().starts_with(b"\x89PNG"));
         });
+    }
+
+    #[test]
+    fn a_damaged_picture_is_passed_over() {
+        let mut file = program();
+        let place = file.windows(8).position(|bytes| bytes == [40, 0, 0, 0, 48, 0, 0, 0]).unwrap();
+        file[place + 16] = 1; // packed in a way that the desktop does not read
+        with_file("damaged", &file, |path| assert!(picture(path, 48).unwrap().starts_with(b"\x89PNG")));
     }
 
     #[test]

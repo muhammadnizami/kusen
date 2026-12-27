@@ -27,6 +27,9 @@ double-click 50 260
 until 10 . /etc/os-release; env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
 wait 1
 picture robust-half-program-message
+run runuser -u user -- env HOME=/home/user DISPLAY=:0 WINEDEBUG=-all wine /run/job/files/look.exe | tr -d '\r'
+expect part40.exe cannot start.
+expect The file is damaged or not complete.
 keys ret
 run rm /home/user/Desktop/part*.exe /home/user/Desktop/slow.exe
 
@@ -48,6 +51,9 @@ double-click 50 156
 until 10 . /etc/os-release; env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
 wait 1
 picture robust-dead-link
+run runuser -u user -- env HOME=/home/user DISPLAY=:0 WINEDEBUG=-all wine /run/job/files/look.exe | tr -d '\r'
+expect dead.lnk cannot start.
+expect It is a link to a file that does not exist:
 keys ret
 run rm /home/user/Desktop/*.lnk
 
@@ -71,6 +77,8 @@ until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang$'
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang$' windowmove --sync 200 100
 wait 10
 picture robust-hanging
+# It is listed at the bottom before anybody minimises it, because the system cannot tell whether it is.
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^strip$'
 click 620 87
 until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang'
 wait 1
@@ -94,6 +102,13 @@ double-click 50 156
 until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^strip$'
 wait 1
 picture robust-without-title
+# R9: the size of the screen changes while the system runs. The desktop and the strip follow.
+run env DISPLAY=:0 xrandr --size 1920x1080
+until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($8 == 1920 && $10 == 1079)} END {exit !good}'
+until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^strip$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 == 0 && $6 == 1048)} END {exit !good}'
+run env DISPLAY=:0 xrandr --size 1280x800
+until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^strip$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 == 0 && $6 == 768)} END {exit !good}'
+wait 1
 click 90 784
 until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: without-title$'
 run pkill -9 -f 'without-title[.]exe'
@@ -109,13 +124,23 @@ run runuser -u user -- env HOME=/home/user DISPLAY=:0 WINEDEBUG=-all wine reg ad
 run pgrep -f 'desktop[.]exe' | diff /run/desktop - && pkill -9 Xorg
 mark
 wait 2
-until 30 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+until 8 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
 measure the desktop is back after the screen crashed
 wait 3
 double-click 50 52
 until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
 picture robust-after-screen-crash
 run grep '"kept"="yes"' /home/user/.wine/user.reg
+
+# The part that moves windows crashes. It comes back, and the open window has its title bar again.
+run env DISPLAY=:0 xprop -name 'Test: normal' _NET_FRAME_EXTENTS
+expect = 5, 5, 30, 5
+run pgrep -x openbox > /run/openbox; pkill -9 -x openbox
+mark
+until 5 pgrep -x openbox | grep -vqxFf /run/openbox && env DISPLAY=:0 xprop -name 'Test: normal' _NET_FRAME_EXTENTS | grep '= 5, 5, 30, 5'
+measure windows can be moved again after their manager crashed
+wait 1
+picture robust-after-openbox-crash
 
 # FSD 005, R12: the part of Wine that all programs share crashes, while a program is open.
 run pgrep -f 'desktop[.]exe' > /run/desktop; pgrep -f 'normal[.]exe' > /run/program && pkill -9 -x wineserver

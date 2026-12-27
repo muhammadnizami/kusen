@@ -48,12 +48,7 @@ fn try_to_start(path: &Path) -> Result<(), String> {
         return Err("The file is damaged or not complete.".into());
     }
     let (options, folder) = link.as_ref().map_or(("", None), |link| (link.options.as_str(), Some(link.folder.as_path()).filter(|folder| folder.is_dir())));
-    let process = start_program(program, options, folder.or(program.parent())).map_err(|code| match code {
-        5 => "It is not allowed.".into(),
-        193 => "The file is damaged or not complete.".into(),
-        740 => "It asks for administrator rights.".into(),
-        _ => format!("Error {code}."),
-    })?;
+    let process = start_program(program, options, folder.or(program.parent())).map_err(logic::problem_at_start)?;
     unsafe {
         let mut code = 0;
         let ended = WaitForSingleObject(process, LOADING) == 0 && GetExitCodeProcess(process, &mut code) != 0;
@@ -89,5 +84,36 @@ pub fn activate_hanging(window: Handle) {
         if let Ok(process) = start_program(Path::new(r"Z:\usr\bin\xdotool"), &format!("windowactivate {number}"), None) {
             unsafe { CloseHandle(process) };
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::windows::fs::OpenOptionsExt;
+
+    #[test]
+    fn every_reason_not_to_start_has_its_message() {
+        let folder = std::env::temp_dir().join(format!("start-{}", std::process::id()));
+        std::fs::create_dir_all(folder.join("folder.exe")).unwrap();
+        for (name, content) in [("notes.txt", "text"), ("text.exe", "text"), ("empty.exe", ""), ("half.exe", "MZ"), ("damaged.lnk", "text"), ("busy.exe", "MZ")] {
+            std::fs::write(folder.join(name), content).unwrap();
+        }
+        let in_use = std::fs::OpenOptions::new().read(true).share_mode(0).open(folder.join("busy.exe")).unwrap();
+        for (name, message) in [
+            ("gone.exe", "The file does not exist any more."),
+            ("folder.exe", "Folders cannot be opened yet."),
+            ("notes.txt", "Only files that end in .exe can be started yet."),
+            ("text.exe", "It is not a Windows program."),
+            ("empty.exe", "The file is empty."),
+            ("half.exe", "The file is damaged or not complete."),
+            ("damaged.lnk", "The link is damaged, or does not lead to a file."),
+            ("busy.exe", "The file cannot be read: "),
+        ] {
+            let answer = try_to_start(&folder.join(name)).unwrap_err();
+            assert!(answer.starts_with(message), "{name}: {answer}");
+        }
+        drop(in_use);
+        std::fs::remove_dir_all(folder).unwrap();
     }
 }

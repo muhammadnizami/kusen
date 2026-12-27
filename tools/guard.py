@@ -81,7 +81,7 @@ PASSWORD = r"(?:password|passwd|passphrase|pwd|secret(?:[_-]?key)?|(?<!publickey
 TYPE = r"(?:\\?[\"'])?(?:\]|\[\])?(?:\s*:\s*[&\w][\w\[\]&' ]{0,30})?"
 BEFORE_QUOTE = r"(?:String::from\(|[bBfLrRuU@]{1,2})?\\?"
 IS = r"\s*(?::=|=>|:|=)\s*"
-NOT_A_NAME = r"(?!(?:password|pwd|none|null|true|false)\b)"
+NOT_A_NAME = r"(?!(?:" + PASSWORD + r"|none|null|true|false)\b)"
 BARE = r"[^\s\"'`#,;()\[\]{}<>$%]"  # what a value without quotes consists of
 SERVER = r"\b(?:server|host|data source|database|dbname|user(?: ?id|name)?|uid)\s?=\s?[^=\s;]{1,80}"
 SECRETS = {
@@ -94,8 +94,10 @@ SECRETS = {
     "Google key": r"\b(AIza[A-Za-z0-9_-]{35}|GOCSPX-[A-Za-z0-9_-]{20,})",
     "Stripe key": r"\b([sr]k_(live|test)|whsec)_[A-Za-z0-9]{16,}",
     "session token": r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.",
-    "authorization header": r"(?i)authorization[\"']?\]?\s*[:=]\s*[\"']?(?:bearer|basic|token|apikey)\s+[A-Za-z0-9+/=_.~-]{12,}",
-    "password in a web address": r"://[^\s/:@]{0,64}:[^\s/:@$<{]{4,}@",
+    "authorization header": r"(?i)authorization[\"']?\]?\s*[:=]\s*[\"']?"
+                            r"(?:(?:digest|hawk|aws4-hmac-sha256)\s+\w+=[^\s$<{]{4,}"
+                            r"|(?:bearer|basic|negotiate|ntlm|token|apikey)\s+[A-Za-z0-9+/=_.~-]{12,})",
+    "password in a web address": r"://[^\s/:@]{0,64}:(?![$<{%])[^\s/:@]{4,}@",
     "password in quotes": r"(?i)" + PASSWORD + TYPE + IS + BEFORE_QUOTE + r"[\"'](?!your[_-]|[$%])[^\"'\s<>{}]{8,}[\"']",
     # Without quotes it could be a variable, so it must fill the line and contain a digit.
     "password": r"(?i)(?:^[\s\w.:$#/;*\"'<!-]*|(?:#|//|/\*|<!--)\s*)" + PASSWORD + r"[\"']?" + IS
@@ -103,10 +105,10 @@ SECRETS = {
     "password in front of a command": r"(?i)(?:^|\s)(?:\w{1,40}_)?" + PASSWORD + r"=(?!0x)(?=\S*\d)" + BARE + r"{8,}\s+[^\s#/;&|]",
     "password in Markdown": r"(?i)" + PASSWORD + r"(?::?\*\*:?\s{1,4}`?|\s?:\s{0,4}`|\**\s{0,40}\|\s{0,40}`?)(?=\S*\d)" + BARE + r"{8,}",
     "password in a tag": r"(?i)<(?:\w{1,40}[_-])?" + PASSWORD + r"(?:\s[^<>]{0,200})?>\s*[^\s<>{}$%]{6,}\s*</"
-                         + r"|[\"']" + PASSWORD + r"[\"']\s+value\s*=\s*[\"'](?![$%])[^\"'\s<>{}]{8,}",
-    "password in a connection string": r"(?i)" + SERVER + r"[;\s][^\n]{0,200}?\b(?:password|pwd)\s?=\s?" + NOT_A_NAME + BARE + r"{4,}"
-                                       + r"|\b(?:password|pwd)\s?=\s?" + NOT_A_NAME + BARE + r"{4,}[;\s]\s?" + SERVER,
-    "password as an option": r"(?i)(?:^|\s)--?" + PASSWORD + r"(?:=|\s+)(?!-)[\"']?(?=\S*\d)" + BARE + r"{6,}",
+                         + r"|[\"']" + PASSWORD + r"[\"']\s+value\s*=\s*[\"'](?![$%])[^\"'\s<>{}]{6,}",
+    "password in a connection string": r"(?i)" + SERVER + r"[;\s][^\n]{0,200}?\b" + PASSWORD + r"\s?=\s?" + NOT_A_NAME + BARE + r"{4,}"
+                                       + r"|\b" + PASSWORD + r"\s?=\s?" + NOT_A_NAME + BARE + r"{4,}[;\s]\s?" + SERVER,
+    "password as an option": r"(?i)(?:^|\s)--?" + PASSWORD + r"(?:=|\s+)(?:(?!-)[\"']?(?=\S*\d)" + BARE + r"{6,}|[\"'](?!your[_-]|[$%])[^\"'\s<>{}]{6,}[\"'])",
 }
 SECRETS = {name: re.compile(pattern) for name, pattern in SECRETS.items()}
 
