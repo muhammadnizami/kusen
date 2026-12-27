@@ -39,6 +39,8 @@ printf '#include <linux/ntsync.h>\n#ifdef NTSYNC_IOC_EVENT_READ\ncomplete\n#endi
   left_out=(capi ffmpeg gphoto gssapi krb5 netapi opencl oss pcap pcsclite sane v4l2 wayland)
   ./configure --quiet --prefix=/usr/local --enable-archs=i386,x86_64 --disable-tests \
     "${parts[@]/#/--with-}" "${left_out[@]/#/--without-}" CFLAGS=-O2 CROSSCFLAGS=-O2 || stop "Wine cannot be built with every part"
+  # There is no --with-odbc: without the package, Wine only notes a name without a version.
+  grep -q '^#define SONAME_LIBODBC "libodbc.so.[0-9]' include/config.h || stop "database support is missing, install unixodbc-dev"
   make -s -j"$(nproc)"
   make -s install-lib DESTDIR="$work/root"
 

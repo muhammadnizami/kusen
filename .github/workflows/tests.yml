@@ -113,6 +113,9 @@ jobs:
           refuses patch '0002-wrong.patch does not fit'
           cp -r wine build/moved && sed -i 's/^@@ -167,7 +167,7 @@/@@ -160,7 +160,7 @@/' build/moved/patches/0001-*.patch
           refuses moved '0001-refuse-29-february-in-other-years.patch does not fit'
+          mv /usr/lib/x86_64-linux-gnu/libodbc.so build/ && cp -r wine build/odbc
+          refuses odbc 'database support is missing'
+          mv build/libodbc.so /usr/lib/x86_64-linux-gnu/
       - name: Build Wine
         if: steps.finished.outputs.cache-hit != 'true'
         run: bash wine/build.sh build/wine
