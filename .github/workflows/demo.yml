@@ -2,7 +2,7 @@
 name: Demo
 on:
   push:
-    paths: ['demo/**', '.github/workflows/demo.yml']
+    paths: ['demo/**', 'desktop/**', 'image/**', 'branding/**', '.github/workflows/demo.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -39,28 +39,46 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
+      # A folder whose name has everything that disturbs start files.
       - uses: actions/download-artifact@v8
         with:
           name: demo
-          path: demo-package
-      - name: Without QEMU it says what is missing
-        shell: cmd
+          path: D:\demo tést & 太 (100%)
+      - name: Without QEMU, or from inside a ZIP file, it says what is missing
         run: |
-          call demo-package\start.cmd < nul > missing.txt
-          type missing.txt
-          findstr /c:"QEMU was not found" missing.txt
-      - name: Install QEMU
-        run: choco install qemu -y --no-progress; & 'C:\Program Files\qemu\qemu-system-x86_64.exe' --version
+          cd 'D:\demo tést & 太 (100%)'
+          $said = '' | & .\start.cmd | Out-String; $said
+          if ($said -notmatch 'QEMU was not found') { exit 1 }
+          New-Item -ItemType Directory D:\alone | Out-Null; Copy-Item start.cmd D:\alone
+          $said = '' | & D:\alone\start.cmd | Out-String; $said
+          if ($said -notmatch 'unpack the whole file first') { exit 1 }
+          exit 0
+      # Unpacked, not installed, exactly as the guide says.
+      - name: Get QEMU
+        run: |
+          $file = 'qemu-w64-setup-20261218.exe'
+          Invoke-WebRequest "https://qemu.weilnetz.de/w64/2026/$file" -OutFile $file
+          if ((Get-FileHash $file).Hash -ne '43314f79211c787b33cbee2647fd7dadeb95d805643c34613279663177a1e64a') { exit 1 }
+          7z x $file '-oD:\demo tést & 太 (100%)\qemu' -y | Select-Object -Last 5
       - run: python -m pip install --quiet pillow
-      - name: Start it, with a program of the user's own
+      - name: Start it as it was downloaded, then with a program of the user's own
         run: |
-          New-Item -ItemType Directory -Force demo-package\programs | Out-Null
-          Copy-Item 'C:\Program Files\Git\git-bash.exe' demo-package\programs\own.exe
-          python demo\try.py demo-package pictures
+          $demo = 'D:\demo tést & 太 (100%)'
+          # Its folder for programs does not exist yet, and has to appear.
+          $env:DEMO_DISPLAY = 'none'; $env:DEMO_OPTIONS = '-S -qmp tcp:127.0.0.1:4445,server=on,wait=off'
+          $first = Start-Process "$demo\start.cmd" -PassThru -WindowStyle Hidden
+          Start-Sleep 15
+          if (-not (Test-Path "$demo\programs")) { exit 1 }
+          if (-not (Get-Process qemu-system-x86_64)) { 'it did not start'; exit 1 }
+          Stop-Process -Name qemu-system-x86_64; Start-Sleep 3
+          Remove-Item env:DEMO_DISPLAY, env:DEMO_OPTIONS
+          Get-ChildItem "$demo\temporary" | Remove-Item
+          Copy-Item 'C:\Program Files\Git\git-bash.exe' "$demo\programs\own.exe"
+          python demo\try.py $demo pictures
+          if ($LASTEXITCODE) { exit 1 }
+          Copy-Item "$demo\console.log" pictures
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: comparison
-          path: |
-            pictures
-            demo-package/console.log
+          path: pictures

@@ -31,7 +31,7 @@ chown --reference="$work/disk/home/user" "$desktop"/*
 install -m 755 "$here/copy-programs" "$work/disk/usr/local/lib/desktop/copy-programs"
 cp "$here/copy-programs.service" "$work/disk/etc/systemd/system/"
 chroot "$work/disk" systemctl enable --quiet copy-programs.service
-# These two belong to the tests: without its disk, the first one switches the machine off.
+# This belongs to the tests. Without its disk it switches the machine off.
 chroot "$work/disk" systemctl disable --quiet test-run.service
 umount "$work/disk"
 

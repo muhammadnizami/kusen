@@ -186,6 +186,19 @@ fn program_windows() -> Vec<Handle> {
     windows
 }
 
+/// Whether one of the desktop's own messages is open. Of its windows, only they have a title bar.
+fn own_message_open() -> bool {
+    let mut windows: Vec<Handle> = Vec::new();
+    unsafe {
+        EnumWindows(collect, &mut windows as *mut _ as isize);
+        windows.iter().any(|&window| {
+            let mut process = 0;
+            GetWindowThreadProcessId(window, &mut process);
+            process == GetCurrentProcessId() && IsWindowVisible(window) != 0 && has_title_bar(window)
+        })
+    }
+}
+
 fn has_title_bar(window: Handle) -> bool {
     unsafe { GetWindowLongW(window, GWL_STYLE) as u32 & WS_CAPTION == WS_CAPTION }
 }
@@ -281,7 +294,7 @@ fn free_the_mouse() {
 /// Only once each time: something that is no window of Windows may have the keyboard later.
 fn take_the_keyboard(desktop: Handle) {
     unsafe {
-        if program_windows().iter().any(|&window| IsIconic(window) == 0) {
+        if program_windows().iter().any(|&window| IsIconic(window) == 0) || own_message_open() {
             with(|state| state.window_open = true);
         } else if GetForegroundWindow() == desktop {
             with(|state| state.window_open = false);

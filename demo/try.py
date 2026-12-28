@@ -63,47 +63,87 @@ def colours(picture, area):
     return len(picture.crop(area).getcolors(WIDTH * HEIGHT) or ())
 
 
-def main():
-    demo, out = (pathlib.Path(name).resolve() for name in sys.argv[1:])
-    out.mkdir(parents=True, exist_ok=True)
-    surroundings = dict(os.environ, DEMO_DISPLAY="none", DEMO_OPTIONS="-qmp tcp:127.0.0.1:4444,server=on,wait=off")
-    original = hashlib.sha256((demo / "disk.qcow2").read_bytes()).hexdigest()
-    began = time.time()
-    process = subprocess.Popen(["cmd", "/c", str(demo / "start.cmd")], env=surroundings, stdin=subprocess.DEVNULL)
-    machine = Machine(4444)
+def icon(picture, column, row):
+    left, top = column * 100 + 26, row * 104 + 4
+    return picture.crop((left, top, left + 48, top + 48))
 
-    def wait_for(what, good, limit):
+
+def share(picture, area, colour):
+    """How much of an area has exactly this colour."""
+    part = picture.crop(area)
+    return dict((value, count) for count, value in part.getcolors(WIDTH * HEIGHT)).get(colour, 0) / (part.width * part.height)
+
+
+def need(text, right):
+    print("%s %s" % ("ok     " if right else "PROBLEM", text), flush=True)
+    if not right:
+        raise SystemExit(1)
+
+
+class Demo:
+    """Starts the demo and closes it again."""
+
+    def __init__(self, folder, out):
+        self.folder, self.out = folder, out
+
+    def __enter__(self):
+        surroundings = dict(os.environ, DEMO_DISPLAY="none", DEMO_OPTIONS="-qmp tcp:127.0.0.1:4444,server=on,wait=off")
+        # Like a double-click in the Explorer.
+        self.process = subprocess.Popen('cmd /s /c ""%s""' % (self.folder / "start.cmd"), env=surroundings, stdin=subprocess.DEVNULL)
+        self.machine = Machine(4444)
+        # The first icon and the name in the corner are there.
+        self.wait_for("desktop", lambda picture: colours(picture, (26, 4, 74, 52)) > 1 and colours(picture, (980, 770, 1280, 800)) > 1, LONGEST_START)
+        time.sleep(10)
+        return self
+
+    def __exit__(self, *problem):
+        self.machine.ask("quit")
+        self.process.wait(60)
+
+    def wait_for(self, what, good, limit):
         start = time.time()
         while time.time() - start < limit:
-            picture = machine.picture(out / (what + ".png"))
+            picture = self.machine.picture(self.out / (what + ".png"))
             if picture.size == (WIDTH, HEIGHT) and good(picture):
                 print("%s = %.0f seconds" % (what, time.time() - start), flush=True)
                 return
             time.sleep(1)
         raise SystemExit("%s: not within %d seconds" % (what, limit))
 
-    # The first icon and the name in the corner are there.
-    wait_for("desktop", lambda picture: colours(picture, (26, 4, 74, 52)) > 1 and colours(picture, (980, 770, 1280, 800)) > 1, LONGEST_START)
-    print("from the start = %.0f seconds" % (time.time() - began))
-    time.sleep(10)
-    before = machine.picture(out / "icons.png")
-    # Names in the order of the alphabet, with the user's own program among them: Editor is the fourth.
-    machine.double_click(50, 364)
-    wait_for("program", lambda picture: picture.crop((300, 0, 1280, 700)).tobytes() != before.crop((300, 0, 1280, 700)).tobytes(), 180)
-    time.sleep(15)
-    machine.picture(out / "program.png")
-    # The game, too.
-    before = machine.picture(out / "program.png")
-    machine.double_click(50, 590)  # on its name, because the editor covers its picture
-    beside = (770, 0, 1280, 760)  # next to the editor, whose cursor blinks
-    wait_for("game", lambda picture: picture.crop(beside).tobytes() != before.crop(beside).tobytes(), 180)
-    time.sleep(15)
-    machine.picture(out / "game.png")
-    machine.ask("quit")
-    process.wait(60)
-    if hashlib.sha256((demo / "disk.qcow2").read_bytes()).hexdigest() != original:
-        raise SystemExit("the disk of the demo has changed")
-    print("temporary files next to the start file: %s" % (demo / "temporary").is_dir())
+
+def main():
+    folder, out = (pathlib.Path(name).resolve() for name in sys.argv[1:])
+    out.mkdir(parents=True, exist_ok=True)
+
+    def checksum():
+        return hashlib.sha256((folder / "disk.qcow2").read_bytes()).hexdigest()
+
+    original = checksum()
+    with Demo(folder, out) as demo:
+        machine = demo.machine
+        icons = machine.picture(out / "icons.png")
+        # The examples fill the first column. The user's own program is the first in the second one.
+        usual = icon(icons, 0, 6)
+        need("the examples are there", all(colours(icon(icons, 0, row), (0, 0, 48, 48)) > 1 for row in range(7)))
+        need("the user's program has its own picture", colours(icon(icons, 1, 0), (0, 0, 48, 48)) > 1
+             and icon(icons, 1, 0).tobytes() != usual.tobytes())
+        parts = json.dumps(machine.ask("query-pci"))
+        need("there is no network card", "thernet" not in parts and "etwork" not in parts)
+        disks = {disk["device"]: disk["inserted"] for disk in machine.ask("query-block") if disk.get("inserted")}
+        need("only the demo's disk and the folder with programs are connected", set(disks) == {"disk", "programs"})
+        need("the folder can only be read", disks["programs"]["ro"])
+        need("temporary files are next to the start file", any((folder / "temporary").iterdir()))
+        # The editor is the fourth in the alphabet. Its large white page is no error message.
+        machine.double_click(50, 364)
+        demo.wait_for("editor", lambda picture: share(picture, (20, 80, 730, 530), (255, 255, 255)) > 0.95, 180)
+        machine.double_click(50, 590)  # on the game's name, because the editor covers its picture
+        demo.wait_for("game", lambda picture: share(picture, (0, 0, WIDTH, HEIGHT), (255, 0, 0)) > 0, 180)  # its red numbers
+        time.sleep(5)
+        machine.picture(out / "game.png")
+    with Demo(folder, out) as demo:
+        again = demo.machine.picture(out / "second-start.png")
+        need("the second start looks like the first", again.tobytes() == icons.tobytes())
+    need("the demo's disk has not changed", checksum() == original)
 
 
 if __name__ == "__main__":

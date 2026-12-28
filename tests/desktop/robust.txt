@@ -18,6 +18,23 @@ until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
 keys alt+f4
 until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
 
+# And after a message of the desktop itself was closed: Enter starts the selected program again.
+run echo text > /home/user/Desktop/broken.exe
+wait 2
+double-click 50 52
+until 10 . /etc/os-release; env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
+wait 1
+keys ret
+until 5 . /etc/os-release; ! env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
+wait 2
+keys ret
+until 10 . /etc/os-release; env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
+wait 1
+keys ret
+until 5 . /etc/os-release; ! env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
+run rm /home/user/Desktop/broken.exe
+wait 2
+
 # R14: half a program in the folder, and one that arrives slowly.
 run cd /home/user/Desktop; from=/usr/local/lib/wine/x86_64-windows/notepad.exe; size=$(stat -Lc %s $from); echo $from $size; for part in 5 20 40 60 80 99; do head -c $((size * part / 100)) $from > part$part.exe; done; for n in $(seq 0 19); do dd if=$from bs=$((size / 20 + 1)) skip=$n count=1 2>/dev/null >> slow.exe; sleep 0.2; done; cmp $from slow.exe
 wait 2
@@ -66,6 +83,14 @@ keys ret
 run mkdir /home/user/.wine/drive_c/large && cp /run/job/files/window.exe /home/user/.wine/drive_c/large/normal.exe && chown -R user: /home/user/.wine/drive_c/large
 double-click 50 364
 until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 <= 10 && $6 <= 60 && $8 >= 1260 && $10 >= 700)} END {exit !good}'
+run pkill -f 'large.normal[.]exe'
+until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+# small.lnk asks for a minimised window. It is in the strip at the bottom.
+double-click 50 468
+until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^strip$' && pgrep -f 'large.normal[.]exe'
+run ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+click 90 784
+until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
 run pkill -f 'large.normal[.]exe'
 until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
 run rm /home/user/Desktop/*.lnk
@@ -140,7 +165,7 @@ wait 7
 run env DISPLAY=:0 xrandr --size 1280x800
 until 8 env DISPLAY=:0 xdotool search --onlyvisible --name '^strip$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 == 0 && $6 == 768)} END {exit !good}'
 click 90 784
-until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 >= 10 && $6 >= 60 && $4 + $8 <= 1280 && $6 <= 800)} END {exit !good}'
+until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 >= 10 && $6 >= 60 && $4 + $8 <= 1280 && $6 <= 740)} END {exit !good}'
 picture robust-hanging-smaller-screen
 run pkill -9 -f 'Desktop.hang[.]exe'
 until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^strip$'

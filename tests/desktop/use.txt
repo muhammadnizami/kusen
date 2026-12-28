@@ -209,6 +209,12 @@ click 1000 700
 wait 1
 keys alt+tab
 until 5 env DISPLAY=:0 xdotool getwindowfocus getwindowname | grep -x 'Test: normal'
+# Wine has to know it, too: the window reacts to the keyboard.
+wait 1
+keys alt+f4
+until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+double-click 50 572
+until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
 
 # C11: the desktop itself is stopped.
 run pgrep -f 'desktop[.]exe' > /run/desktop; cat /run/desktop; pkill -9 -f 'desktop[.]exe'
