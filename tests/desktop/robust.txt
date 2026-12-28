@@ -64,8 +64,6 @@ expect It is a link to a file that does not exist:
 keys ret
 # large.lnk asks to open its program maximised.
 run mkdir /home/user/.wine/drive_c/large && cp /run/job/files/window.exe /home/user/.wine/drive_c/large/normal.exe && chown -R user: /home/user/.wine/drive_c/large
-run od -A d -t d4 -j 60 -N 4 /home/user/Desktop/large.lnk
-run runuser -u user -- env HOME=/home/user DISPLAY=:0 WINEDEBUG=-all wine start /max 'C:\large\normal.exe'; sleep 5; env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry; pkill -f 'large.normal[.]exe'; sleep 1
 double-click 50 364
 until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 <= 10 && $6 <= 60 && $8 >= 1260 && $10 >= 700)} END {exit !good}'
 run pkill -f 'large.normal[.]exe'
