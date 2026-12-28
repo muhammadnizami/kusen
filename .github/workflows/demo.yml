@@ -39,14 +39,15 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-      # A folder whose name has everything that disturbs start files.
+      # A folder whose name has what disturbs start files. Letters that Windows' language does not have
+      # are a limit of QEMU: the demo starts, but without the user's own programs.
       - uses: actions/download-artifact@v8
         with:
           name: demo
-          path: D:\demo tést & 太 (100%)
+          path: D:\demo tést & more (100%)
       - name: Without QEMU, or from inside a ZIP file, it says what is missing
         run: |
-          cd 'D:\demo tést & 太 (100%)'
+          cd 'D:\demo tést & more (100%)'
           $said = '' | & .\start.cmd | Out-String; $said
           if ($said -notmatch 'QEMU was not found') { exit 1 }
           New-Item -ItemType Directory D:\alone | Out-Null; Copy-Item start.cmd D:\alone
@@ -59,13 +60,13 @@ jobs:
           $file = 'qemu-w64-setup-20261218.exe'
           Invoke-WebRequest "https://qemu.weilnetz.de/w64/2026/$file" -OutFile $file
           if ((Get-FileHash $file).Hash -ne '43314f79211c787b33cbee2647fd7dadeb95d805643c34613279663177a1e64a') { exit 1 }
-          7z x $file '-oD:\demo tést & 太 (100%)\qemu' -y | Select-Object -Last 5
-          Get-ChildItem 'D:\demo tést & 太 (100%)\qemu' | Select-Object -First 200 -ExpandProperty Name | Join-String -Separator ' '
-          & 'D:\demo tést & 太 (100%)\qemu\qemu-system-x86_64.exe' --version; "ended with $LASTEXITCODE"
+          7z x $file '-oD:\demo tést & more (100%)\qemu' -y | Select-Object -Last 5
+          Get-ChildItem 'D:\demo tést & more (100%)\qemu' | Select-Object -First 200 -ExpandProperty Name | Join-String -Separator ' '
+          & 'D:\demo tést & more (100%)\qemu\qemu-system-x86_64.exe' --version; "ended with $LASTEXITCODE"
       - run: python -m pip install --quiet pillow
       - name: Start it as it was downloaded, then with a program of the user's own
         run: |
-          $demo = 'D:\demo tést & 太 (100%)'
+          $demo = 'D:\demo tést & more (100%)'
           # Its folder for programs does not exist yet, and has to appear.
           $env:DEMO_DISPLAY = 'none'; $env:DEMO_OPTIONS = '-S -qmp tcp:127.0.0.1:4445,server=on,wait=off'
           $first = Start-Process "$demo\start.cmd" -PassThru -NoNewWindow -RedirectStandardOutput said.txt -RedirectStandardError problems.txt
@@ -78,8 +79,9 @@ jobs:
           Get-ChildItem "$demo\temporary" | Remove-Item
           Copy-Item 'C:\Program Files\Git\git-bash.exe' "$demo\programs\own.exe"
           python demo\try.py $demo pictures
-          if ($LASTEXITCODE) { exit 1 }
+          $result = $LASTEXITCODE
           Copy-Item "$demo\console.log" pictures
+          exit $result
       - uses: actions/upload-artifact@v7
         if: always()
         with:
