@@ -94,8 +94,9 @@ def main():
     machine.picture(out / "program.png")
     # The game, too.
     before = machine.picture(out / "program.png")
-    machine.double_click(50, 572)
-    wait_for("game", lambda picture: picture.tobytes() != before.tobytes(), 180)
+    machine.double_click(50, 590)  # on its name, because the editor covers its picture
+    beside = (770, 0, 1280, 760)  # next to the editor, whose cursor blinks
+    wait_for("game", lambda picture: picture.crop(beside).tobytes() != before.crop(beside).tobytes(), 180)
     time.sleep(15)
     machine.picture(out / "game.png")
     machine.ask("quit")
