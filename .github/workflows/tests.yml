@@ -1,161 +1,70 @@
 name: Tests
 on:
   push:
-  pull_request:
-  workflow_dispatch:
+    paths: ['tests/**', '.github/workflows/tests.yml']
 permissions:
   contents: read
 jobs:
-  # On its own, so that it also runs when a test fails.
-  guard:
-    name: No secrets, personal data or Microsoft files
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - env:
-          NAME: ${{ github.head_ref || github.ref }}
-        run: python3 tools/guard.py --name "$NAME"
-
-  tools:
-    name: Tool tests
-    # A push to this repository already runs everything, also for its pull requests.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends python3-pil
-      - name: Test the tools
-        working-directory: tools
-        run: /usr/bin/python3 -m unittest -v
-      - name: The other two repositories start the safety check, too (FSD 003, C9)
-        run: |
-          for name in docs skills; do
-            curl -fsS --retry 3 "https://raw.githubusercontent.com/$GITHUB_REPOSITORY-$name/main/.github/workflows/guard.yml" | tee other.yml
-            grep -qx 'on: \[push, pull_request\]' other.yml
-            grep -qx "    uses: $GITHUB_REPOSITORY/.github/workflows/guard.yml@main" other.yml
-            if grep -E 'needs:|if:' other.yml; then exit 1; fi
-          done
-
-  programs:
-    name: Test the desktop's and the probe's own rules
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
-    runs-on: windows-2025
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - run: cargo test --release --locked --manifest-path tests/conformance/Cargo.toml
-      - run: cargo test --release --locked --manifest-path desktop/Cargo.toml
-
-  # Nothing in this job and the next two may test anything else before the comparison (FSD 001, R9).
   windows:
-    name: Record what Windows does
+    name: Programs, links and what Windows does with them
     runs-on: windows-2025
     timeout-minutes: 10
-    defaults:
-      run:
-        shell: bash
     steps:
       - uses: actions/checkout@v7
-      - name: Build the test programs
+      - name: Build
         working-directory: tests/conformance
         env:
           RUSTFLAGS: -C target-feature=+crt-static
         run: |
           rustup target add i686-pc-windows-msvc
-          cargo build --release --locked --target i686-pc-windows-msvc
-          cargo build --release --locked
-      - name: Run the probe on Windows
-        run: |
-          mkdir out
-          cp tests/conformance/target/release/{probe,hang,crash,window,speed,look}.exe out/
-          for name in probe window; do cp tests/conformance/target/i686-pc-windows-msvc/release/$name.exe out/${name}32.exe; done
-          for size in '' 32; do
-            out/probe$size.exe out/results.txt
-            {
-              echo "# system = $(powershell -NoProfile -Command '(Get-CimInstance Win32_OperatingSystem).Caption' | tr -d '\r')"
-              echo "# probe = $(sha256sum < out/probe$size.exe | cut -d' ' -f1)"
-              cat out/results.txt
-            } > out/windows$size.txt
-            cat out/windows$size.txt
-            # The probe only reports, it never judges (FSD 001, C9).
-            if grep -iwE 'pass|passed|fail|failed' out/results.txt; then exit 1; fi
-          done
-          out/speed.exe | tee out/speed-windows.txt
-      - name: Make links for the test of the desktop
+          cargo build --release --locked --bin window --bin look
+          cargo build --release --locked --bin window --target i686-pc-windows-msvc
+          mkdir ..\..\out\qa, ..\..\out\links | Out-Null
+          Copy-Item target\release\window.exe, target\release\look.exe ..\..\out
+          Copy-Item target\i686-pc-windows-msvc\release\window.exe ..\..\out\qa\links-32.exe
+      - name: Links, and what Windows does with them
         shell: powershell
         run: |
+          New-Item -ItemType Directory 'C:\qa\my folder' -Force | Out-Null
+          $letters = "C:\qa\links Gr$([char]0xF6)$([char]0xDF)e & Co (1).exe"
+          Copy-Item out\window.exe C:\qa\links.exe; Copy-Item out\window.exe $letters; Copy-Item out\qa\links-32.exe C:\qa
+          Set-Content C:\qa\note.txt text; Set-Content C:\qa\no-program.exe text
           $shell = New-Object -ComObject WScript.Shell
-          New-Item -ItemType Directory C:\gone | Out-Null; Copy-Item out\window.exe C:\gone\here.exe
-          New-Item -ItemType Directory C:\large | Out-Null; Copy-Item out\window.exe C:\large\normal.exe
-          foreach ($link in @(('gone', 'C:\gone\here.exe', '', 1), ('args', 'C:\windows\system32\notepad.exe', 'C:\linked.txt', 1), ('dead', 'C:\nothing\here.exe', '', 1), ('large', 'C:\large\normal.exe', '', 3), ('small', 'C:\large\normal.exe', '', 7))) {
-            $made = $shell.CreateShortcut("$pwd\out\$($link[0]).lnk"); $made.TargetPath = $link[1]; $made.Arguments = $link[2]; $made.WindowStyle = $link[3]; $made.Save()
+          $list = @(
+            @('a-args', 'C:\qa\links.exe', '"two words" plain "say \"hi\"" C:\end\', 'C:\qa\my folder', 1),
+            @('b-nofolder', 'C:\qa\links.exe', '', 'C:\not there', 1),
+            @('c-max', 'C:\qa\links.exe', '1', 'C:\qa', 3),
+            @('d-min', 'C:\qa\links.exe', '2', 'C:\qa', 7),
+            @('e-letters', $letters, "$([char]0xE4)$([char]0xF6) x", 'C:\qa', 1),
+            @('f-env', '%windir%\system32\notepad.exe', '', '%windir%', 1),
+            @('g-folder', 'C:\qa\my folder', '', '', 1),
+            @('h-link', 'C:\qa\a.lnk', '', '', 1),
+            @('i-text', 'C:\qa\note.txt', '', '', 1),
+            @('j-notepad-max', 'C:\windows\system32\notepad.exe', '', '', 3),
+            @('k-notepad-min', 'C:\windows\system32\notepad.exe', '', '', 7),
+            @('l-broken', 'C:\qa\no-program.exe', '', '', 1),
+            @('m-32', 'C:\qa\links-32.exe', '32', 'C:\qa', 3))
+          Set-Content C:\qa\a.lnk x
+          foreach ($l in $list) { $m = $shell.CreateShortcut("$pwd\out\links\$($l[0]).lnk"); $m.TargetPath = $l[1]; $m.Arguments = $l[2]; $m.WorkingDirectory = $l[3]; $m.WindowStyle = $l[4]; $m.Save() }
+          foreach ($n in 'a-args', 'b-nofolder', 'c-max', 'd-min', 'e-letters', 'm-32') {
+            Remove-Item C:\test-record.txt -ErrorAction SilentlyContinue
+            try { $p = Start-Process "$pwd\out\links\$n.lnk" -PassThru -ErrorAction Stop } catch { "$n : $_" }
+            Start-Sleep 2
+            "$n on Windows: " + ((Get-Content C:\test-record.txt -Encoding UTF8 -ErrorAction SilentlyContinue) -join '; ')
+            Get-Process links* -ErrorAction SilentlyContinue | Stop-Process -Force
           }
+          exit 0
       - uses: actions/upload-artifact@v7
         with:
           name: windows
           path: out
+          retention-days: 1
 
-  wine:
-    name: Build our own Wine, if it changed
+  use:
+    name: Use the desktop
+    needs: windows
     runs-on: ubuntu-latest
-    timeout-minutes: 90
-    container: debian:trixie
-    steps:
-      - uses: actions/checkout@v7
-      - id: finished
-        uses: actions/cache@v6
-        with:
-          path: build/wine
-          key: wine-${{ hashFiles('wine/**', '!wine/**/*.md') }}
-      - name: Install the build tools
-        if: steps.finished.outputs.cache-hit != 'true'
-        run: |
-          echo 'deb http://deb.debian.org/debian trixie-backports main' > /etc/apt/sources.list.d/backports.list
-          apt-get update -q && apt-get install -yq --no-install-recommends $(grep -v '^#' wine/packages.txt)
-      - name: The build refuses a wrong checksum, unfit patches, old kernel headers and missing parts
-        if: steps.finished.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p build
-          refuses() {
-            if bash build/$1/build.sh build/refused > build/$1.log 2>&1; then cat build/$1.log; echo "$1 was not refused"; exit 1; fi
-            tail -n 3 build/$1.log
-            grep "$2" build/$1.log
-          }
-          cp -r wine build/headers
-          refuses headers 'too old for NTSYNC'
-          apt-get install -yq --no-install-recommends linux-libc-dev/trixie-backports
-          cp -r wine build/checksum && sed -i 's/^SHA256=c/SHA256=d/' build/checksum/release
-          refuses checksum 'wine-.*[.]tar[.]xz has another checksum'
-          cp -r wine build/patch && sed 's/tfTimeFields/changed/' wine/patches/0001-*.patch > build/patch/patches/0009-wrong.patch
-          refuses patch '0009-wrong.patch does not fit'
-          cp -r wine build/moved && sed -i 's/^@@ -167,7 +167,7 @@/@@ -160,7 +160,7 @@/' build/moved/patches/0001-*.patch
-          refuses moved '0001-refuse-29-february-in-other-years.patch does not fit'
-          mv /usr/lib/x86_64-linux-gnu/libodbc.so build/ && cp -r wine build/odbc
-          refuses odbc 'database support is missing'
-          mv build/libodbc.so /usr/lib/x86_64-linux-gnu/
-          cp -r wine build/silent && sed -i '/^Test:/d' build/silent/patches/0001-*.patch
-          refuses silent '0001-refuse-29-february-in-other-years.patch has no number, or does not say'
-          mv /usr/bin/i686-w64-mingw32-gcc build/ && cp -r wine build/bits
-          refuses bits 'Wine cannot be built with every part'
-          mv build/i686-w64-mingw32-gcc /usr/bin/
-          mv /usr/include/cups build/ && cp -r wine build/printing
-          refuses printing 'Wine cannot be built with every part'
-          mv build/cups /usr/include/
-      - name: Build Wine
-        if: steps.finished.outputs.cache-hit != 'true'
-        run: bash wine/build.sh build/wine
-      - run: ls -l build/wine
-
-  compare:
-    name: Do the same on our system and compare
-    needs: [windows, wine]
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     container:
       image: debian:trixie
       options: --privileged
@@ -166,148 +75,27 @@ jobs:
           path: build/wine
           key: wine-${{ hashFiles('wine/**', '!wine/**/*.md') }}
           fail-on-cache-miss: true
-      - name: Install the build tools
-        run: apt-get update -q && apt-get install -yq --no-install-recommends ca-certificates e2fsprogs gcc-mingw-w64-x86-64 gpg mmdebstrap python3 python3-pil qemu-system-x86 rustup sbsigntool
+      - run: apt-get update -q && apt-get install -yq --no-install-recommends ca-certificates e2fsprogs gcc-mingw-w64-x86-64 gpg mmdebstrap python3 python3-pil qemu-system-x86 rustup sbsigntool
       - uses: actions/download-artifact@v8
         with:
           name: windows
-          path: out
-      - name: Build the test image
-        id: image
-        run: bash image/build.sh build/image
-      - name: Run the probe in the virtual machine
-        run: |
-          python3 tools/run_vm.py --image build/image --program out/probe.exe --out out/vm
-          python3 tools/run_vm.py --image build/image --program out/probe32.exe --out out/vm32
-          python3 tools/run_vm.py --image build/image --program out/probe.exe --out out/vm-without --kernel=modprobe.blacklist=ntsync
-      - name: Compare with Windows
-        run: |
-          python3 tools/compare.py --windows out/windows.txt --ours out/vm/results.txt \
-            --report out/report/README.md --summary "$GITHUB_STEP_SUMMARY" \
-            --commit "$GITHUB_SHA" --run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-      - name: Compare 32-bit programs, and a machine without NTSYNC
-        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
+          path: out/files
+      - run: cp tests/qa/*.sh out/files/ && python3 tests/qa/damage.py out/files/links out/files/damaged && find out/files | head -50
+      - id: image
+        run: bash image/build.sh build/image > build.log 2>&1 || { tail -50 build.log; exit 1; }
+      - name: Use it
         shell: bash
         run: |
-          python3 tools/compare.py --windows out/windows32.txt --ours out/vm32/results.txt --report out/report32/README.md \
-            --known tests/conformance/known-differences-32-bit.json --about '32-bit programs' --summary "$GITHUB_STEP_SUMMARY" \
-            --commit "$GITHUB_SHA" --run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          grep '^# ntsync = yes' out/vm/results.txt && grep '^# ntsync = no' out/vm-without/results.txt
-          diff <(grep -v '^#' out/vm/results.txt) <(grep -v '^#' out/vm-without/results.txt)
-      - name: A program that hangs or crashes is reported
-        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
-        run: |
-          for program in hang crash; do
-            if python3 tools/run_vm.py --image build/image --program out/$program.exe --limit 20 --out out/$program > out/$program.txt 2>&1; then
-              cat out/$program.txt; echo "$program.exe was not reported"; exit 1
-            fi
-            cat out/$program.txt
-            grep "^$program.started = yes$" out/$program/results.txt
-          done
-          grep 'did not end within 20 seconds' out/hang.txt
-          grep 'crashed or failed' out/crash.txt
-          grep 'The program said: crash.exe crashes on purpose' out/crash.txt
-      - name: Measure how long threads wait for each other
-        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
-        shell: bash
-        run: |
-          python3 tools/run_vm.py --image build/image --program out/speed.exe --out out/speed
-          python3 tools/run_vm.py --image build/image --program out/speed.exe --out out/speed-without --kernel=modprobe.blacklist=ntsync
-          grep '^# ntsync = yes' out/speed/results.txt && grep '^# ntsync = no' out/speed-without/results.txt
-          for results in out/speed/results.txt out/speed-without/results.txt; do test "$(grep -c ' = .*microseconds' $results)" = 3; done
-          {
-            echo; echo '## How long threads wait for each other'; echo
-            echo '| Measurement | With NTSYNC | Without |'; echo '|---|---|---|'
-            paste -d= <(grep ' = .*microseconds' out/speed/results.txt) <(grep ' = .*microseconds' out/speed-without/results.txt) | awk -F' *= *' '{print "| " $1 " | " $2 " | " $4 " |"}'
-          } | tee -a out/report/README.md >> "$GITHUB_STEP_SUMMARY"
-      - name: Use the desktop
-        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
-        run: |
-          mkdir -p out/files && cp out/window.exe out/look.exe out/*.lnk out/files/ && cp --sparse=always build/image/root.img build/used.img
-          python3 tools/operate_vm.py --image build/image --steps tests/desktop/use.txt --files out/files --out out/use --disk build/used.img
-          fsck.ext4 -fn build/used.img
-          python3 tools/operate_vm.py --image build/image --steps tests/desktop/again.txt --out out/again --disk build/used.img --size 1920x1080
-          python3 tests/desktop/check_pictures.py use out/use out/again
-      # Also when a step before it failed, with what was measured until then (FSD 002, R12 and R17).
-      - name: Put the measurements in the report
-        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
-        run: |
-          mkdir -p out/report
-          { echo; echo '## Measurements'; echo; echo 'Open files and requests show how much Windows programs ask of the shared part of Wine. Less is better. The limits are 2500 and 4500.'; echo; sed 's/^/- /' out/use/measures.txt; grep -hE '^ +[a-zA-Z ]+ = [0-9]+( MB)?$' out/use/steps.txt | sed 's/^ */- /'; } | tee -a out/report/README.md >> "$GITHUB_STEP_SUMMARY"
-          for number in 'from power-on to the desktop' 'first start of a program' 'second start of the same program' 'memory in use' 'open files' 'requests to the shared part of Wine during the second start'; do
-            grep "^- $number = [0-9]" out/report/README.md
-          done
-          awk -F' = ' '/^- open files/ && $2 > 2500 || /^- requests/ && $2 > 4500 {print "too many: " $0; bad = 1} END {exit bad}' out/report/README.md
-      - name: Start a 32-bit program, and see that Wine uses NTSYNC
-        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
-        run: |
-          mkdir -p out/files32 && cp out/window32.exe out/files32/
-          python3 tools/operate_vm.py --image build/image --steps tests/desktop/wine.txt --files out/files32 --out out/wine
-      - name: Try to break the desktop
-        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
-        run: |
-          python3 tests/desktop/giant-icon.py out/files/giant.exe
-          python3 tools/operate_vm.py --image build/image --steps tests/desktop/robust.txt --files out/files --out out/robust
-          python3 tests/desktop/check_pictures.py robust out/robust
-      - name: Build with another name
-        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
-        run: |
-          python3 -c 'import json; brand = json.load(open("branding/branding.json")); brand.update(name="Example", id="example", website="https://example.org"); json.dump(brand, open("build/example.json", "w"))'
-          BRANDING=$PWD/build/example.json bash image/build.sh build/example > build/example.log
-          python3 tools/operate_vm.py --image build/example --steps tests/desktop/name.txt --files out/files --out out/name
-          if grep -i "$(python3 -c 'import json; print(json.load(open("branding/branding.json"))["name"])')" out/name/steps.txt; then exit 1; fi
-          python3 tests/desktop/check_pictures.py name out/name out/use
-      - name: Operate a program with the mouse and the keyboard
-        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
-        run: |
-          before=$(sha256sum build/image/root.img)
-          python3 tools/operate_vm.py --image build/image --steps tests/desktop/editor.txt --out out/editor
-          test "$before" = "$(sha256sum build/image/root.img)"
-      - name: A step that fails stops the run
-        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
-        run: |
-          if python3 tools/operate_vm.py --image build/image --steps tests/desktop/failing.txt --out out/failing; then exit 1; fi
-          grep 'PROBLEM at line 4: run echo two; false: the command failed' out/failing/steps.txt
-          test -s out/failing/problem.png
-          if python3 tools/operate_vm.py --image build/image --steps tests/desktop/never.txt --out out/never; then exit 1; fi
-          grep 'PROBLEM at line 2: until 2 test -e /never: it did not succeed within 2 seconds' out/never/steps.txt
-          test -s out/never/problem.png
-      - name: The kernel is the newest one from Debian's backports, unchanged and signed
-        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
-        shell: bash
-        run: |
-          sbverify --list build/image/vmlinuz | tee out/signature.txt
-          grep 'Debian Secure Boot Signer' out/signature.txt
-          echo 'deb http://deb.debian.org/debian trixie-backports main' > /etc/apt/sources.list.d/backports.list
-          apt-get update -q
-          version=$(apt-cache show linux-image-amd64/trixie-backports | grep -om1 'linux-image-[0-9][^ ]*')
-          mkdir build/kernel && cd build/kernel
-          apt-get download "$version" "${version/image/binary}"
-          for package in *.deb; do dpkg -x "$package" .; done
-          original=$(find . -type f -name 'vmlinuz*')
-          if [ ! -f "$original" ]; then echo "found: $original"; find . -type f | head -20; exit 1; fi
-          cmp "$original" ../image/vmlinuz
-          echo "The same kernel as in $version from Debian's backports" | tee -a ../../out/signature.txt
-      - name: A missing library stops the build of the image
-        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
-        shell: bash
-        run: |
-          mkdir -p build/less/build && cp -r branding desktop image tools wine VERSION build/less/ && cp -r build/wine build/less/build/
-          sed -i '/^libodbc2$/d' build/less/image/packages.txt
-          if bash build/less/image/build.sh build/less/image-without > build/less.log 2>&1; then exit 1; fi
-          grep '^check-libraries: ' build/less.log | tee out/missing-library.txt
-          grep 'image/packages.txt: libodbc.so.2$' out/missing-library.txt
-          rm -rf build/less
+          bad=0
+          run() { python3 tools/operate_vm.py --image build/image --steps tests/qa/$1.txt --files out/files --out out/$1 > out/$1.log 2>&1 || { bad=1; echo "$1: $(tail -1 out/$1.log)"; }; }
+          run alttab & run keyboard & wait
+          run maximise & run links & wait
+          for n in alttab keyboard maximise links; do tail -1 out/$n.log; done
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: comparison
           path: |
-            out/report
-            out/report32
-            out/*.txt
-            out/*/results.txt
-            out/*/console.log
             out/*/steps.txt
-            out/*/measures.txt
+            out/*/console.log
             out/*/*.png

@@ -50,6 +50,11 @@ extern "system" {
     fn LoadCursorW(instance: Handle, name: *const u16) -> Handle;
 }
 
+#[link(name = "kernel32")]
+extern "system" {
+    fn GetStartupInfoW(info: *mut u32);
+}
+
 const WM_DESTROY: u32 = 0x2;
 const WM_QUIT: u32 = 0x12;
 const WM_LBUTTONDOWN: u32 = 0x201;
@@ -58,6 +63,9 @@ unsafe extern "system" fn procedure(window: Handle, message: u32, wide: usize, l
     if message == WM_DESTROY {
         PostQuitMessage(0);
         return 0;
+    }
+    if message == 0x100 {
+        say(&format!("key {wide}")); // QA: proves who has the keyboard
     }
     if message == WM_LBUTTONDOWN {
         say("clicked"); // so that a test can see that the program still reacts
@@ -113,6 +121,12 @@ fn main() {
     let (x, y) = match mode.as_str() {
         "outside" | "tool" => (20000, 20000),
         "edge" => (1150, 300),
+        "left" => (-300, 100),
+        "top" => (300, -200),
+        "bottom" => (300, 790),
+        "wide" => (-100, 200),
+        "tall" => (300, -40),
+        "hang-outside" => (20000, 300),
         "full-crash" => (0, 0),
         _ => (i32::MIN, i32::MIN),
     };
@@ -125,6 +139,10 @@ fn main() {
             "full-crash" => (0x9000_0000, 1280, 800),
             "without-title" => (0x900A_0000, 480, 320),
             "whole" => (0x11CF_0000, 480, 320), // maximised from the start
+            "wide" => (0x10CF_0000, 1600, 400),
+            "tall" => (0x10CF_0000, 480, 1000),
+            "fixed" => (0x10CA_0000, 480, 320), // no maximise button, no thick frame
+            "links" => (0x00CF_0000, 480, 320), // shown below, as the one that starts it asks
             _ => (0x10CF_0000, 480, 320),
         };
         let extended_style = if mode == "tool" { 0x80 } else { 0 };
@@ -132,7 +150,24 @@ fn main() {
     };
     assert!(!window.is_null(), "no window");
     say("open");
+    if mode.starts_with("links") {
+        let mut info = [0u32; 26];
+        unsafe {
+            GetStartupInfoW(info.as_mut_ptr());
+            ShowWindow(window, 10); // SW_SHOWDEFAULT
+        }
+        let arguments: Vec<String> = std::env::args().skip(1).collect();
+        say(&format!("arguments {arguments:?} folder {:?} flags {} show {}", std::env::current_dir().unwrap(), info[15] & 1, info[16] & 0xFFFF));
+    }
+    if let Some(time) = mode.strip_prefix("blink") {
+        std::thread::sleep(Duration::from_millis(time.parse().unwrap_or(100)));
+        answer_messages();
+        return;
+    }
     match mode.as_str() {
+        "hang-outside" => loop {
+            std::thread::sleep(Duration::from_secs(60));
+        },
         "hang" => {
             answer_for(3);
             say("hangs now");

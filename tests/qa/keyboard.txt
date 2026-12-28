@@ -1,0 +1,309 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+run cp /run/job/files/*.sh /usr/local/bin/; chmod 755 /usr/local/bin/*.sh; pgrep -f 'desktop[.]exe' > /run/desktop
+wait 2
+run echo '=== blink20 closes by itself after 20 ms. Enter three times: expect opened=1, 2, 3'
+run only.sh blink20
+wait 3
+click 50 52
+keys ret
+wait 4
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt)
+keys ret
+wait 4
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt)
+keys ret
+wait 4
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt)
+run state.sh
+run echo '=== blink150 closes by itself after 150 ms. Enter three times: expect opened=1, 2, 3'
+run only.sh blink150
+wait 3
+click 50 52
+keys ret
+wait 4
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt)
+keys ret
+wait 4
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt)
+keys ret
+wait 4
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt)
+run state.sh
+run echo '=== blink400 closes by itself after 400 ms. Enter three times: expect opened=1, 2, 3'
+run only.sh blink400
+wait 3
+click 50 52
+keys ret
+wait 4
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt)
+keys ret
+wait 4
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt)
+keys ret
+wait 4
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt)
+run state.sh
+run echo '=== blink600 closes by itself after 600 ms. Enter three times: expect opened=1, 2, 3'
+run only.sh blink600
+wait 3
+click 50 52
+keys ret
+wait 4
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt)
+keys ret
+wait 4
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt)
+keys ret
+wait 4
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt)
+run state.sh
+run echo '=== blink1200 closes by itself after 1200 ms. Enter three times: expect opened=1, 2, 3'
+run only.sh blink1200
+wait 3
+click 50 52
+keys ret
+wait 4
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt)
+keys ret
+wait 4
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt)
+keys ret
+wait 4
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt)
+run state.sh
+run echo '=== message closed at once. each Enter pair: expect a message on screen at the end'
+run only.sh broken
+wait 3
+click 50 52
+keys ret
+until 10 . /etc/os-release; env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
+wait 0.1
+keys ret
+wait 3
+run state.sh
+keys ret
+wait 2
+run texts.sh
+keys ret
+wait 2
+keys ret
+until 10 . /etc/os-release; env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
+wait 0.1
+keys ret
+wait 3
+run state.sh
+keys ret
+wait 2
+run texts.sh
+keys ret
+wait 2
+keys ret
+until 10 . /etc/os-release; env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
+wait 0.1
+keys ret
+wait 3
+run state.sh
+keys ret
+wait 2
+run texts.sh
+keys ret
+wait 2
+keys ret
+until 10 . /etc/os-release; env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
+wait 0.1
+keys ret
+wait 3
+run state.sh
+keys ret
+wait 2
+run texts.sh
+keys ret
+wait 2
+run echo '=== message with escape, space, alt+f4, close button, OK button; afterwards Enter opens it again'
+keys ret
+wait 2
+run texts.sh
+keys esc
+wait 2
+run state.sh
+keys ret
+wait 2
+run texts.sh
+keys spc
+wait 2
+run state.sh
+keys ret
+wait 2
+run texts.sh
+keys alt+f4
+wait 2
+run state.sh
+keys ret
+wait 2
+picture key-message
+keys ret
+wait 2
+run echo '=== message while a window is open: afterwards Enter opens the message again (as on Windows, where the desktop was used last)'
+run only.sh broken one
+wait 3
+double-click 50 156
+run place.sh one 505 450
+wait 1
+double-click 50 52
+wait 2
+run state.sh
+keys ret
+wait 2
+run state.sh
+keys ret
+wait 2
+run state.sh
+picture key-message-over-window
+keys ret
+wait 1
+run echo '=== two messages at once'
+run only.sh broken1 broken2
+wait 3
+double-click 50 52
+wait 2
+double-click 50 156
+wait 2
+run state.sh
+picture key-two-messages
+keys ret
+wait 2
+run state.sh
+keys ret
+wait 2
+run state.sh
+keys ret
+wait 2
+run texts.sh
+keys ret
+wait 2
+run echo '=== the last window crashes: Enter starts it again: expect opened=2'
+run only.sh crash
+wait 3
+click 50 52
+keys ret
+wait 6
+run state.sh
+keys ret
+wait 2
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt)
+wait 5
+run echo '=== the last window is killed'
+run only.sh one
+wait 3
+click 50 52
+keys ret
+wait 3
+run pkill -9 -f 'Desktop.one[.]exe'
+wait 2
+run state.sh
+keys ret
+wait 3
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt)
+run echo '=== one minimised, the other closed: keyboard to the desktop, Enter starts: opened=3'
+run only.sh one two
+wait 3
+double-click 50 52
+run place.sh one 505 450
+click 925 437
+wait 1
+run state.sh
+double-click 50 156
+wait 3
+keys alt+f4
+wait 2
+run state.sh
+keys ret
+wait 3
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt)
+run state.sh
+picture key-one-minimised
+run echo '=== the only window is minimised with its button: Enter starts it again: opened=2'
+run only.sh one
+wait 3
+double-click 50 52
+run place.sh one 505 450
+click 925 437
+wait 2
+run state.sh
+keys ret
+wait 3
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt)
+run echo '=== editor: text, alt+f4, escape, more text, save as with keys'
+run only.sh; cp /usr/local/lib/wine/x86_64-windows/notepad.exe /home/user/Desktop/editor.exe; chown user: /home/user/Desktop/*
+wait 3
+click 50 52
+keys ret
+wait 4
+type Hello
+wait 0.5
+keys alt+f4
+wait 2
+run state.sh
+picture key-editor-question
+keys esc
+wait 1.5
+type  again
+wait 1
+run state.sh
+picture key-editor-again
+keys ctrl+s
+wait 3
+picture key-editor-save
+type C:\qa.txt
+keys ret
+wait 2
+run cat /home/user/.wine/drive_c/qa.txt; true
+type !
+wait 0.5
+run state.sh
+keys alt+tab
+wait 1
+run state.sh
+keys alt+f4
+wait 2
+keys n
+wait 2
+run state.sh
+picture key-editor-closed
+keys ret
+wait 4
+run state.sh
+run echo '=== arrow keys at the edges, 9 icons: down x8 stays at 7th, right goes to the last, left, up'
+run only.sh p1 p2 p3 p4 p5 p6 p7 p8 p9
+wait 3
+click 720 500
+keys down
+keys down
+keys down
+keys down
+keys down
+keys down
+keys down
+keys down
+wait 1
+picture key-arrows-down
+keys right
+wait 0.5
+picture key-arrows-right
+keys right
+keys up
+keys up
+wait 0.5
+picture key-arrows-up
+keys left
+keys left
+wait 0.5
+picture key-arrows-left
+run rm /home/user/Desktop/p1.exe
+wait 2
+keys down
+wait 0.5
+picture key-arrows-deleted
+run pgrep -f 'desktop[.]exe' | diff /run/desktop - && echo same desktop
+power-button
+off 30
