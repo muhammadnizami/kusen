@@ -1,0 +1,321 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+run cp /run/job/files/*.sh /usr/local/bin/; chmod 755 /usr/local/bin/*.sh; pgrep -f 'desktop[.]exe' > /run/desktop; true
+wait 2
+run echo '=== A windows that close by themselves, started with Enter, twice each: expect opened=2'; true
+run only.sh blink150; true
+wait 3
+click 50 52
+keys ret
+wait 3
+keys ret
+wait 3
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt); true
+run state.sh
+run only.sh blink400; true
+wait 3
+click 50 52
+keys ret
+wait 3
+keys ret
+wait 3
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt); true
+run state.sh
+run only.sh blink150; true
+wait 3
+click 50 52
+keys ret
+wait 3
+keys ret
+wait 3
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt); true
+run state.sh
+run only.sh blink400; true
+wait 3
+click 50 52
+keys ret
+wait 3
+keys ret
+wait 3
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt); true
+run state.sh
+run echo '=== B the only window is minimised after a while, then Enter starts it again: expect opened=2, four times'; true
+run only.sh one; true
+wait 3
+double-click 50 52
+run place.sh one 505 450; true
+wait 0.5
+click 925 437
+wait 3
+run state.sh
+keys ret
+wait 2
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt); true
+run only.sh one; true
+wait 3
+double-click 50 52
+run place.sh one 505 450; true
+wait 1.5
+click 925 437
+wait 3
+run state.sh
+keys ret
+wait 2
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt); true
+run only.sh one; true
+wait 3
+double-click 50 52
+run place.sh one 505 450; true
+wait 3
+click 925 437
+wait 3
+run state.sh
+keys ret
+wait 2
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt); true
+run only.sh one; true
+wait 3
+double-click 50 52
+run place.sh one 505 450; true
+wait 5
+click 925 437
+wait 3
+run state.sh
+keys ret
+wait 2
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt); true
+picture focus-minimised
+run echo '=== C a message is closed, then Enter opens it again: expect active=Kusen each time'; true
+run only.sh broken; true
+wait 3
+click 50 52
+keys ret
+wait 2.3
+keys esc
+wait 2
+keys ret
+wait 2
+run echo '=== closed with esc'; true
+run state.sh
+keys ret
+wait 1
+run only.sh broken; true
+wait 3
+click 50 52
+keys ret
+wait 2.3
+keys spc
+wait 2
+keys ret
+wait 2
+run echo '=== closed with spc'; true
+run state.sh
+keys ret
+wait 1
+run only.sh broken; true
+wait 3
+click 50 52
+keys ret
+wait 2.3
+keys spc
+wait 2
+keys ret
+wait 2
+run echo '=== closed with spc'; true
+run state.sh
+keys ret
+wait 1
+run only.sh broken; true
+wait 3
+click 50 52
+keys ret
+wait 2.3
+keys spc
+wait 2
+keys ret
+wait 2
+run echo '=== closed with spc'; true
+run state.sh
+keys ret
+wait 1
+run only.sh broken; true
+wait 3
+click 50 52
+keys ret
+wait 2.3
+keys ret
+wait 2
+keys ret
+wait 2
+run echo '=== closed with ret'; true
+run state.sh
+keys ret
+wait 1
+run only.sh broken; true
+wait 3
+click 50 52
+keys ret
+wait 2.3
+keys alt+f4
+wait 2
+keys ret
+wait 2
+run echo '=== closed with alt+f4'; true
+run state.sh
+keys ret
+wait 1
+run only.sh broken; true
+wait 3
+click 50 52
+keys ret
+wait 2.3
+keys alt+f4
+wait 2
+keys ret
+wait 2
+run echo '=== closed with alt+f4'; true
+run state.sh
+keys ret
+wait 1
+run only.sh broken; true
+wait 3
+click 50 52
+keys ret
+wait 2.3
+keys spc
+wait 2
+keys ret
+wait 2
+run echo '=== closed with spc'; true
+run state.sh
+keys ret
+wait 1
+run echo '=== C2 closed with the mouse, OK, then with X'; true
+run only.sh broken; true
+wait 3
+click 50 52
+keys ret
+wait 2.3
+click 640 436
+wait 2
+run state.sh
+keys ret
+wait 2
+run state.sh
+keys ret
+wait 1
+run only.sh broken; true
+wait 3
+click 50 52
+keys ret
+wait 2.3
+click 733 355
+wait 2
+run state.sh
+keys ret
+wait 2
+run state.sh
+keys ret
+wait 1
+run echo '=== D message while a window is open'; true
+run only.sh broken one; true
+wait 3
+double-click 50 156
+run place.sh one 505 450; true
+wait 1
+double-click 50 52
+wait 2
+keys ret
+wait 2
+run state.sh
+run echo '=== E1 a hanging window that was clicked. alt+tab to one, then keys: expect one: key 65, 66, 67'; true
+run only.sh hang one two; true
+wait 3
+double-click 50 156
+run place.sh one 205 50; true
+wait 1
+double-click 50 52
+run place.sh hang 725 430; true
+wait 4
+click 960 600
+wait 8
+run state.sh
+keys alt+tab
+wait 1
+keys a
+wait 1
+run state.sh
+wait 8
+keys b
+wait 1
+run state.sh
+run echo '=== E2 a click into one, then a key'; true
+click 440 200
+wait 1
+keys c
+wait 1
+run state.sh
+picture focus-hang
+run echo '=== E3 the desktop: click, arrow'; true
+click 50 156
+wait 0.5
+keys down
+wait 1
+run state.sh
+picture focus-hang-desktop
+run echo '=== E4 a new program: key'; true
+keys ret
+wait 3
+keys d
+wait 1
+run state.sh
+run echo '=== E5 alt+tab from two to one and a key'; true
+keys alt+tab
+wait 1
+keys e
+wait 1
+run state.sh
+run echo '=== E6 the hanging one is ended, then a key'; true
+run pkill -9 -f 'Desktop.hang[.]exe'; true
+wait 2
+run state.sh
+click 440 200
+keys f
+wait 1
+run state.sh
+run echo '=== F1 a hanging window that nobody clicked, covered by one. alt+tab three times, a key each time'; true
+run only.sh hang one; true
+wait 3
+double-click 50 52
+run place.sh hang 405 230; true
+wait 5
+double-click 50 156
+run place.sh one 455 270; true
+wait 1
+keys a
+wait 0.5
+run state.sh
+picture focus-covered-1
+keys alt+tab
+wait 1.5
+picture focus-covered-2
+keys b
+wait 1
+run state.sh
+keys alt+tab
+wait 1.5
+picture focus-covered-3
+keys c
+wait 1
+run state.sh
+keys alt+tab
+wait 1.5
+picture focus-covered-4
+keys d
+wait 1
+run state.sh
+wait 8
+run state.sh
+picture focus-covered-5
+run pgrep -f 'desktop[.]exe'
+power-button
+off 30

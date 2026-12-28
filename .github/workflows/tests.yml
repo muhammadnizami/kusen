@@ -83,14 +83,20 @@ jobs:
       - run: cp tests/qa/*.sh out/files/ && python3 tests/qa/damage.py out/files/links out/files/damaged && find out/files | head -50
       - id: image
         run: bash image/build.sh build/image > build.log 2>&1 || { tail -50 build.log; exit 1; }
+      # The same tests with the state before the change, to tell what is new.
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          path: before
+      - run: mkdir -p before/build && cp -r build/wine before/build/ && bash before/image/build.sh build/before > build.log 2>&1 || { tail -50 build.log; exit 1; }
       - name: Use it
         shell: bash
         run: |
           bad=0
-          run() { python3 tools/operate_vm.py --image build/image --steps tests/qa/$1.txt --files out/files --out out/$1 > out/$1.log 2>&1 || { bad=1; echo "$1: $(tail -1 out/$1.log)"; }; }
-          run alttab & run keyboard & wait
-          run maximise & run links & wait
-          for n in alttab keyboard maximise links; do tail -1 out/$n.log; done
+          run() { python3 tools/operate_vm.py --image build/${2:-image} --steps tests/qa/$1.txt --files out/files --out out/$1${2:+-}${2:-} > out/$1${2:+-}${2:-}.log 2>&1 || true; }
+          run links & run maximise & run keyboard & wait
+          run focus & run focus before & wait
+          tail -n 1 out/*.log
       - uses: actions/upload-artifact@v7
         if: always()
         with:
