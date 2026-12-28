@@ -20,7 +20,7 @@ echo The demo is starting. The desktop appears after a while, because everything
 "%QEMU%" -name "Demo" -machine q35 -accel %DEMO_ACCEL% -cpu max -smp 4 -m 2048 -no-reboot -nic none ^
   -vga none -device virtio-vga,xres=1280,yres=800 -device virtio-tablet-pci -device virtio-keyboard-pci -display %DEMO_DISPLAY% ^
   -kernel vmlinuz -initrd initrd.img -append "root=/dev/vda rw quiet console=ttyS0" ^
-  -drive file=disk.qcow2,format=qcow2,if=virtio,snapshot=on ^
+  -drive file=disk.qcow2,format=qcow2,if=none,id=disk,snapshot=on -device virtio-blk-pci,drive=disk ^
   -drive file=fat:programs,format=raw,if=none,id=programs,readonly=on -device virtio-blk-pci,drive=programs,serial=programs ^
   -serial file:console.log %DEMO_OPTIONS%
 if errorlevel 1 pause
