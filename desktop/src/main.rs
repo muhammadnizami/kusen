@@ -54,6 +54,8 @@ struct State {
     product: [String; 2],
     /// For how many looks no window was active.
     nobody_active: u32,
+    /// Whether a window was open at the last look, apart from minimised ones.
+    window_open: bool,
     folder: PathBuf,
     items: Vec<Item>,
     selected: Option<usize>,
@@ -66,7 +68,7 @@ struct State {
 
 thread_local! {
     static STATE: RefCell<State> = RefCell::new(State {
-        product: [String::new(), String::new()], nobody_active: 0,
+        product: [String::new(), String::new()], nobody_active: 0, window_open: true,
         folder: PathBuf::new(), items: Vec::new(), selected: None, minimised: Vec::new(), placed: None,
         strip: null_mut(), font: null_mut(),
     });
@@ -274,12 +276,15 @@ fn free_the_mouse() {
     }
 }
 
-/// Gives the desktop the keyboard when no window is open any more. The window manager does not
-/// do it, because the desktop is not one of the windows that Alt+Tab goes through.
+/// Gives the desktop the keyboard after it started and when the last window has closed. The window
+/// manager does not do it, because the desktop is not one of the windows that Alt+Tab goes through.
+/// Only once each time: something that is no window of Windows may have the keyboard later.
 fn take_the_keyboard(desktop: Handle) {
     unsafe {
         let nobody = with(|state| state.nobody_active) > 0;
-        if nobody && program_windows().iter().all(|&window| IsIconic(window) != 0) {
+        if program_windows().iter().any(|&window| IsIconic(window) == 0) {
+            with(|state| state.window_open = true);
+        } else if nobody && with(|state| std::mem::replace(&mut state.window_open, false)) {
             SetForegroundWindow(desktop);
         }
     }

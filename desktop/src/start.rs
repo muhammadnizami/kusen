@@ -48,8 +48,7 @@ fn try_to_start(path: &Path) -> Result<(), String> {
         return Err("The file is damaged or not complete.".into());
     }
     let (options, folder) = link.as_ref().map_or(("", None), |link| (link.options.as_str(), Some(link.folder.as_path()).filter(|folder| folder.is_dir())));
-    let show = link.as_ref().map_or(SW_SHOWNORMAL, |link| link.show);
-    let process = start_program(program, options, folder.or(program.parent()), show).map_err(logic::problem_at_start)?;
+    let process = start_program(program, options, folder.or(program.parent()), link.as_ref().map_or(SW_SHOWNORMAL, |link| link.show)).map_err(logic::problem_at_start)?;
     unsafe {
         let mut code = 0;
         let ended = WaitForSingleObject(process, LOADING) == 0 && GetExitCodeProcess(process, &mut code) != 0;
@@ -68,7 +67,10 @@ fn start_program(path: &Path, options: &str, folder: Option<&Path>, show: i32) -
     let folder = folder.map(|folder| wide(&folder.to_string_lossy()));
     unsafe {
         let mut startup = StartupInfo { size: size_of::<StartupInfo>() as u32, show: show as u16, ..zeroed() };
-        startup.place_and_size[7] = STARTF_USESHOWWINDOW;
+        if show != SW_SHOWNORMAL {
+            // Otherwise the program decides. Some open maximised by themselves.
+            startup.place_and_size[7] = STARTF_USESHOWWINDOW;
+        }
         let mut started: ProcessInformation = zeroed();
         if CreateProcessW(program.as_ptr(), command.as_mut_ptr(), null(), null(), 0, 0, null(), folder.as_ref().map_or(null(), |f| f.as_ptr()), &startup, &mut started) == 0 {
             return Err(GetLastError());

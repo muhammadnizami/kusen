@@ -63,10 +63,11 @@ expect gone.lnk cannot start.
 expect It is a link to a file that does not exist:
 keys ret
 # large.lnk asks to open its program maximised.
+run mkdir /home/user/.wine/drive_c/large && cp /run/job/files/window.exe /home/user/.wine/drive_c/large/normal.exe && chown -R user: /home/user/.wine/drive_c/large
 double-click 50 364
-until 10 env DISPLAY=:0 xdotool search --onlyvisible --name 'Notepad$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 <= 10 && $6 <= 60 && $8 >= 1260 && $10 >= 700)} END {exit !good}'
-run pkill -f 'notepad[.]exe'
-until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name 'Notepad$'
+until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 <= 10 && $6 <= 60 && $8 >= 1260 && $10 >= 700)} END {exit !good}'
+run pkill -f 'large.normal[.]exe'
+until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
 run rm /home/user/Desktop/*.lnk
 
 # R13: a full-screen program crashes. The mouse still works afterwards.
