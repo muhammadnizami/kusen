@@ -162,86 +162,106 @@ def larger_screen():
         say("screen of the PC: no larger one,", number, "modes")
 
 
-larger_screen()
-
-
-@case("very large, and many files in a subfolder")
-def large():
-    folder = fresh("large")
-    (folder / "programs").mkdir()
-    with open(str(folder / "programs" / "game.exe"), "wb") as file:
-        file.truncate(2500000000)
-    attempt(folder, 4500, 60)
-    folder = fresh("deep")
-    (folder / "programs" / "Game").mkdir(parents=True)
-    for n in range(400):
-        (folder / "programs" / "Game" / ("My file %d.dat" % n)).write_bytes(b"MZ")
-    say("  400 files in one subfolder")
-    attempt(folder, 4501)
-
-
-@case("as a person sees it: the window, names with foreign letters, folders, then closed with its X")
-def person():
-    before = temp_files()
-    folder = fresh("my demo")
-    programs = folder / "programs"
-    (programs / "Game").mkdir(parents=True)
-    for name in ("clock.exe", "Ärger.exe", "Müller Büro.exe", "Игра.exe", "太極.exe", "My game (1).exe", "UPPER.EXE",
-                 "a very long name of a program that does not end - version 1.2.3.exe", "Game/game.exe"):
-        shutil.copy(str(program), str(programs / name))
-    (programs / "readme.txt").write_text("text")
-    (programs / "desktop.ini").write_text("[.ShellClassInfo]")
+@case("the guide: 'Extract files' of 7-Zip, with the folder qemu as the place")
+def extract():
+    tool = r"C:\Program Files\7-Zip\7zG.exe"
+    downloads, name = pathlib.Path("D:/downloads"), "qemu-w64-setup-20261218"
+    downloads.mkdir()
+    shutil.copy(name + ".exe", str(downloads))
+    goal = pathlib.Path("D:/kusen-demo/qemu")
+    goal.parent.mkdir()
+    process = subprocess.Popen('"%s" x "-oD:\\downloads\\%s\\" -ad -- "D:\\downloads\\%s.exe"' % (tool, name, name))
+    time.sleep(5)
     subprocess.run(["powershell", "-NoProfile", "-Command",
-                    "$m = (New-Object -ComObject WScript.Shell).CreateShortcut('%s\\Notepad link.lnk'); $m.TargetPath = 'C:\\windows\\system32\\notepad.exe'; $m.Save();"
-                    "$m = (New-Object -ComObject WScript.Shell).CreateShortcut('%s\\PC link.lnk'); $m.TargetPath = 'C:\\Program Files\\Git\\git-bash.exe'; $m.Save()" % (programs, programs)])
-    say("  programs:", sorted(path.name for path in programs.iterdir()))
-    run = Run(folder, 4470, display=None)
-    time.sleep(3)
-    say("  windows of the PC:", windows())
-    screen("person-pc-at-once")
-    if not run.machine:
-        say("   ", run.text())
-        return
-    # The size of the screen is what we want to know, so nothing here expects one.
-    time.sleep(45)
-    for n in range(100):
-        picture = run.machine.picture(out / "person-desktop.png")
-        if t.colours(picture, (26, 4, 74, 52)) > 1 and picture.getpixel((3, picture.height - 3)) == (0x1E, 0x3C, 0x5A):
-            break
-        time.sleep(4)
-    time.sleep(15)
-    picture = run.machine.picture(out / "person-desktop.png")
-    say("  screen of the machine:", picture.size)
-    screen("person-pc-desktop")
-    order = ["a very long", "broken", "Clock example", "own clock", "crash", "Editor", "Game", "GER~1", "hang", "MBE~1", "Minesweeper", "My game", "normal",
-             "Notepad link", "PC link", "readme", "UPPER"]
-    rows = (picture.height - 40) // 104
-    t.WIDTH, t.HEIGHT = picture.size
-    for index in (0, 2, 3, 6, 7, 9, 11, 13, 14, 15, 16):
-        run.machine.double_click(50 + 100 * (index // rows), 30 + 104 * (index % rows))
-        time.sleep(15)
-        run.machine.picture(out / ("person-icon-%02d-%s.png" % (index, order[index].replace(" ", "-").replace("~", ""))))
-        keys(run.machine, "alt", "f4")
-        time.sleep(4)
-    for window, _ in windows("QEMU"):
-        ctypes.windll.user32.ShowWindow(window, 3)
-    time.sleep(15)
-    say("  after maximising the window:", run.machine.picture(out / "person-maximised.png").size)
-    screen("person-pc-maximised")
-    for window, _ in windows("QEMU"):
-        ctypes.windll.user32.ShowWindow(window, 9)
-    time.sleep(10)
-    say("  and back:", run.machine.picture(out / "person-back.png").size)
-    screen("person-pc-used")
-    qemu = [pair for pair in windows("QEMU")]
-    say("  closing:", qemu)
-    for window, _ in qemu:
-        ctypes.windll.user32.PostMessageW(window, 0x10, 0, 0)
-    try:
-        run.process.communicate(b"", 40)
-    except subprocess.TimeoutExpired:
-        say("  the start window is still open after 40 seconds")
-        screen("person-pc-not-closed")
-    say("  ended with", run.process.returncode, "- it said:", run.text())
-    say("  temporary afterwards:", [(path.name, path.stat().st_size) for path in (folder / "temporary").iterdir()])
-    say("  new on drive C:", sorted(temp_files() - before))
+                    "Add-Type -A System.Windows.Forms; (New-Object -ComObject WScript.Shell).AppActivate(%d) | Out-Null; Start-Sleep 1; "
+                    "[Windows.Forms.SendKeys]::SendWait('^a'); [Windows.Forms.SendKeys]::SendWait('D:\\kusen-demo\\qemu'); Start-Sleep 1" % process.pid])
+    screen("guide-7zip")
+    subprocess.run(["powershell", "-NoProfile", "-Command", "Add-Type -A System.Windows.Forms; [Windows.Forms.SendKeys]::SendWait('{ENTER}')"])
+    process.wait(150)
+    say("  in the folder qemu:", sorted(path.name for path in goal.glob("*"))[:8])
+    for part in ("disk.qcow2", "vmlinuz", "initrd.img"):
+        os.link(str(source / part), str(goal.parent / part))
+    shutil.copy(str(source / "start.cmd"), str(goal.parent))
+    attempt(goal.parent, 4600)
+
+
+@case("too full, and just not too full")
+def full():
+    port = 4610
+    for text, names in (("100 files, short names", ["program%d.exe" % n for n in range(100)]),
+                        ("100 files, names of 45 letters", ["The setup program of a very nice game - %04d.exe" % n for n in range(100)]),
+                        ("100 files, names of 80 letters", [("The setup program of a very nice game with a long name, version 1.2.3, 64-bit - %04d.exe" % n) for n in range(100)]),
+                        ("60 files, names of 120 letters", ["x" * 112 + "%04d.exe" % n for n in range(60)]),
+                        ("200 files", ["program%d.exe" % n for n in range(200)])):
+        folder = fresh("full-%d" % port)
+        (folder / "programs").mkdir()
+        for name in names:
+            (folder / "programs" / name).write_bytes(b"MZ")
+        say("  " + text)
+        attempt(folder, port)
+        port += 1
+    for size in (500, 600, 2500):
+        folder = fresh("full-%d" % port)
+        (folder / "programs").mkdir()
+        with open(str(folder / "programs" / "game.exe"), "wb") as file:
+            file.truncate(size * 1000000)
+        say("  one file of %d MB" % size)
+        attempt(folder, port, 40)
+        port += 1
+
+
+@case("two double-clicks at the same moment, a third one later, and a start after the end")
+def twice():
+    folder = fresh("twice")
+    both = [Run(folder, 4630, seconds_to_connect=0), Run(folder, 4631, seconds_to_connect=0)]
+    time.sleep(25)
+    third = Run(folder, 4632, seconds_to_connect=5)
+    for run in both + [third]:
+        say("  %d still open: %s, says: %s" % (run.port, run.process.poll() is None, run.text()))
+    subprocess.run(["taskkill", "/f", "/im", "qemu-system-x86_64.exe"], stdout=subprocess.DEVNULL)
+    for run in both + [third]:
+        run.end()
+    say("  after the end:")
+    attempt(folder, 4633)
+
+
+def screen_of(width, height):
+    mode, number = Mode(), 0
+    mode.size = ctypes.sizeof(Mode)
+    while ctypes.windll.user32.EnumDisplaySettingsW(None, number, ctypes.byref(mode)):
+        if (mode.width, mode.height) == (width, height):
+            mode.fields = 0x180000
+            return ctypes.windll.user32.ChangeDisplaySettingsW(ctypes.byref(mode), 0) == 0
+        number += 1
+    return False
+
+
+@case("the real window on PCs with a small and a large screen")
+def sizes():
+    port = 4640
+    for size in ((1920, 1080), (1366, 768), (1280, 720)):
+        if not screen_of(*size):
+            say("  no screen of", size)
+            continue
+        run = Run(fresh("screen-%d" % size[0]), port, display=None)
+        for n in range(100):
+            picture = run.machine.picture(out / ("screen-%d-machine.png" % size[0]))
+            if t.colours(picture, (26, 4, 74, 52)) > 1 and picture.getpixel((3, picture.height - 3)) == (0x1E, 0x3C, 0x5A):
+                break
+            time.sleep(4)
+        time.sleep(10)
+        say("  PC", size, "machine", run.machine.picture(out / ("screen-%d-machine.png" % size[0])).size)
+        screen("screen-%d-pc" % size[0])
+        for window, _ in windows("QEMU"):
+            place = wintypes.RECT()
+            ctypes.windll.user32.GetWindowRect(window, ctypes.byref(place))
+            say("  the window is at", (place.left, place.top, place.right, place.bottom))
+            ctypes.windll.user32.ShowWindow(window, 3)
+        time.sleep(6)
+        say("  maximised: machine", run.machine.picture(out / "now.png").size)
+        screen("screen-%d-pc-maximised" % size[0])
+        for window, _ in windows("QEMU"):
+            ctypes.windll.user32.PostMessageW(window, 0x10, 0, 0)
+        run.process.communicate(b"", 60)
+        say("  ended with", run.process.returncode)
+        port += 1

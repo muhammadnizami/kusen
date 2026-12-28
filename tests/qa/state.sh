@@ -9,5 +9,6 @@ for id in $(xprop -root _NET_CLIENT_LIST_STACKING | grep -o '0x[0-9a-f]*'); do
   frame=$(xprop -id $id _NET_FRAME_EXTENTS 2>/dev/null | sed 's/.*= *//')
   echo "  window [$name] inside x y w h: $where [$state] edges $frame"
 done
+echo "  type: $(xprop -name desktop _NET_WM_WINDOW_TYPE 2>&1 | sed "s/.*= *//")"
 echo "  record: $(tail -n 5 /home/user/.wine/drive_c/test-record.txt 2>/dev/null | tr -d '\r' | paste -sd';')"
 echo "  desktop process: $(pgrep -f 'desktop[.]exe' | paste -sd' ')"

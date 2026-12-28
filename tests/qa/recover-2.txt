@@ -1,0 +1,255 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+run cp /run/job/files/*.sh /usr/local/bin/; chmod 755 /usr/local/bin/*.sh; pgrep -f 'desktop[.]exe' > /run/desktop; true
+wait 2
+run echo '=== openbox is ended with nothing open: expect opened=1 without a click'; true
+run only.sh one; true
+wait 2.5
+run pkill -9 -x openbox; true
+wait 2
+run state.sh
+keys down
+keys ret
+wait 3
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt); true
+run echo '=== openbox is ended with two windows, one of them minimised: expect two a, one b'; true
+run only.sh one two; true
+wait 2.5
+double-click 50 52
+run place.sh one 505 450; true
+wait 1
+click 925 437
+wait 1
+double-click 50 156
+run place.sh two 725 50; true
+wait 1
+run pkill -9 -x openbox; true
+wait 2
+run state.sh
+keys a
+wait 0.5
+keys alt+tab
+wait 1
+keys b
+wait 0.5
+run state.sh
+picture openbox-windows
+run echo '=== openbox-ended: minimise the only window, Enter: expect opened=2'; true
+run only.sh one; true
+wait 2.5
+double-click 50 52
+run place.sh one 505 450; true
+wait 1
+click 925 437
+wait 1.5
+keys ret
+wait 2
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt); true
+run echo '=== openbox-ended: message closed with Space, Enter: expect active=Kusen'; true
+run only.sh broken; true
+wait 2.5
+click 50 52
+keys ret
+wait 2
+keys spc
+wait 1.5
+keys ret
+wait 2
+run state.sh
+keys ret
+wait 1
+run echo '=== openbox-ended: closes after 150 ms, Enter three times: expect opened=3'; true
+run only.sh blink150; true
+wait 2.5
+click 50 52
+keys ret
+wait 2.5
+keys ret
+wait 2.5
+keys ret
+wait 2.5
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt); true
+run echo '=== openbox-ended: last window crashes, Enter: expect opened=2'; true
+run only.sh crash; true
+wait 2.5
+click 50 52
+keys ret
+wait 5.5
+keys ret
+wait 2
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt); true
+wait 4
+run echo '=== openbox-ended: two windows, alt+tab: expect one a, two b, one after the desktop: two c'; true
+run only.sh one three two; true
+wait 2.5
+double-click 50 52
+run place.sh one 205 50; true
+double-click 50 260
+run place.sh two 725 50; true
+wait 1
+keys alt+tab
+wait 0.8
+keys a
+wait 0.5
+run state.sh
+keys alt+tab
+wait 0.8
+keys b
+wait 0.5
+run state.sh
+click 720 760
+wait 0.5
+keys alt+tab
+wait 0.8
+keys c
+wait 0.5
+run state.sh
+run echo '=== openbox-ended: third window, alt held, tab twice: expect one d'; true
+double-click 50 156
+run place.sh three 205 430; true
+wait 1
+run env DISPLAY=:0 xdotool keydown alt key Tab; sleep 0.5; true
+picture list-openbox-ended
+run env DISPLAY=:0 xdotool key Tab; sleep 0.5; DISPLAY=:0 xdotool keyup alt; true
+wait 0.8
+keys d
+wait 0.5
+run state.sh
+run echo '=== openbox-ended: the desktop is dragged, alt+f4, double-click: expect 0 0 1280 799, below all, same process'; true
+drag 720 380 900 600
+wait 0.5
+keys alt+f4
+wait 1
+double-click 1220 400
+wait 1
+run state.sh
+picture desk-openbox-ended
+run echo '=== both are ended together: expect opened=1'; true
+run only.sh one; true
+wait 2.5
+run pkill -9 -x openbox; pkill -9 -f 'desktop[.]exe'; true
+run for n in $(seq 100); do DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$' > /dev/null && break; sleep 0.1; done; true
+wait 3
+run state.sh
+keys down
+keys ret
+wait 3
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt); true
+run state.sh
+run echo '=== the shared part of Wine is ended: expect opened=1'; true
+run only.sh one; true
+wait 2.5
+run pkill -9 -x wineserver; true
+wait 3
+run for n in $(seq 100); do DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$' > /dev/null && break; sleep 0.1; done; true
+wait 3
+run state.sh
+keys down
+keys ret
+wait 3
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt); true
+run state.sh
+run echo '=== the screen itself is ended: expect opened=1'; true
+run only.sh one; true
+wait 2.5
+run pkill -9 Xorg; true
+wait 3
+run for n in $(seq 100); do DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$' > /dev/null && break; sleep 0.1; done; true
+wait 4
+run state.sh
+keys down
+keys ret
+wait 3
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt); true
+run state.sh
+run echo '=== screen-ended: minimise the only window, Enter: expect opened=2'; true
+run only.sh one; true
+wait 2.5
+double-click 50 52
+run place.sh one 505 450; true
+wait 1
+click 925 437
+wait 1.5
+keys ret
+wait 2
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt); true
+run echo '=== screen-ended: message closed with Space, Enter: expect active=Kusen'; true
+run only.sh broken; true
+wait 2.5
+click 50 52
+keys ret
+wait 2
+keys spc
+wait 1.5
+keys ret
+wait 2
+run state.sh
+keys ret
+wait 1
+run echo '=== screen-ended: closes after 150 ms, Enter three times: expect opened=3'; true
+run only.sh blink150; true
+wait 2.5
+click 50 52
+keys ret
+wait 2.5
+keys ret
+wait 2.5
+keys ret
+wait 2.5
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt); true
+run echo '=== screen-ended: last window crashes, Enter: expect opened=2'; true
+run only.sh crash; true
+wait 2.5
+click 50 52
+keys ret
+wait 5.5
+keys ret
+wait 2
+run echo opened=$(grep -c open /home/user/.wine/drive_c/test-record.txt); true
+wait 4
+run echo '=== screen-ended: two windows, alt+tab: expect one a, two b, one after the desktop: two c'; true
+run only.sh one three two; true
+wait 2.5
+double-click 50 52
+run place.sh one 205 50; true
+double-click 50 260
+run place.sh two 725 50; true
+wait 1
+keys alt+tab
+wait 0.8
+keys a
+wait 0.5
+run state.sh
+keys alt+tab
+wait 0.8
+keys b
+wait 0.5
+run state.sh
+click 720 760
+wait 0.5
+keys alt+tab
+wait 0.8
+keys c
+wait 0.5
+run state.sh
+run echo '=== screen-ended: third window, alt held, tab twice: expect one d'; true
+double-click 50 156
+run place.sh three 205 430; true
+wait 1
+run env DISPLAY=:0 xdotool keydown alt key Tab; sleep 0.5; true
+picture list-screen-ended
+run env DISPLAY=:0 xdotool key Tab; sleep 0.5; DISPLAY=:0 xdotool keyup alt; true
+wait 0.8
+keys d
+wait 0.5
+run state.sh
+run echo '=== screen-ended: the desktop is dragged, alt+f4, double-click: expect 0 0 1280 799, below all, same process'; true
+drag 720 380 900 600
+wait 0.5
+keys alt+f4
+wait 1
+double-click 1220 400
+wait 1
+run state.sh
+picture desk-screen-ended
+power-button
+off 30
