@@ -226,6 +226,8 @@ measure the desktop is back after its own crash
 wait 1
 run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
 picture C11-back
+# The new desktop is known as the desktop, too (R18).
+until 5 env DISPLAY=:0 xprop -name desktop _NET_WM_WINDOW_TYPE | grep TYPE_DESKTOP
 run cd /home/user/Desktop && sha256sum * | diff /run/before -
 run ps -eo user,args | grep '[.]exe'
 # For again.txt: the files may not change, and a setting changed just before switching off is kept (FSD 005, C16).
