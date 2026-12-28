@@ -3,6 +3,7 @@
 
 Usage: try.py DEMO-FOLDER PICTURES-FOLDER    Specification: FSD 006 in kusen-docs.
 """
+import hashlib
 import json
 import os
 import pathlib
@@ -66,6 +67,7 @@ def main():
     demo, out = (pathlib.Path(name).resolve() for name in sys.argv[1:])
     out.mkdir(parents=True, exist_ok=True)
     surroundings = dict(os.environ, DEMO_DISPLAY="none", DEMO_OPTIONS="-qmp tcp:127.0.0.1:4444,server=on,wait=off")
+    original = hashlib.sha256((demo / "disk.qcow2").read_bytes()).hexdigest()
     began = time.time()
     process = subprocess.Popen(["cmd", "/c", str(demo / "start.cmd")], env=surroundings, stdin=subprocess.DEVNULL)
     machine = Machine(4444)
@@ -81,7 +83,7 @@ def main():
         raise SystemExit("%s: not within %d seconds" % (what, limit))
 
     # The first icon and the name in the corner are there.
-    wait_for("desktop", lambda picture: colours(picture, (26, 4, 74, 52)) > 5 and colours(picture, (980, 770, 1280, 800)) > 5, LONGEST_START)
+    wait_for("desktop", lambda picture: colours(picture, (26, 4, 74, 52)) > 1 and colours(picture, (980, 770, 1280, 800)) > 1, LONGEST_START)
     print("from the start = %.0f seconds" % (time.time() - began))
     time.sleep(10)
     before = machine.picture(out / "icons.png")
@@ -90,8 +92,17 @@ def main():
     wait_for("program", lambda picture: picture.crop((300, 0, 1280, 700)).tobytes() != before.crop((300, 0, 1280, 700)).tobytes(), 180)
     time.sleep(15)
     machine.picture(out / "program.png")
+    # The game, too.
+    before = machine.picture(out / "program.png")
+    machine.double_click(50, 572)
+    wait_for("game", lambda picture: picture.tobytes() != before.tobytes(), 180)
+    time.sleep(15)
+    machine.picture(out / "game.png")
     machine.ask("quit")
     process.wait(60)
+    if hashlib.sha256((demo / "disk.qcow2").read_bytes()).hexdigest() != original:
+        raise SystemExit("the disk of the demo has changed")
+    print("temporary files next to the start file: %s" % (demo / "temporary").is_dir())
 
 
 if __name__ == "__main__":

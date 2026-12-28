@@ -43,6 +43,12 @@ jobs:
         with:
           name: demo
           path: demo-package
+      - name: Without QEMU it says what is missing
+        shell: cmd
+        run: |
+          call demo-package\start.cmd < nul > missing.txt
+          type missing.txt
+          findstr /c:"QEMU was not found" missing.txt
       - name: Install QEMU
         run: choco install qemu -y --no-progress; & 'C:\Program Files\qemu\qemu-system-x86_64.exe' --version
       - run: python -m pip install --quiet pillow
