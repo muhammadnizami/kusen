@@ -1,0 +1,10 @@
+#!/bin/bash
+# Copies the programs that the user put into the folder "programs" onto the desktop.
+disk=/run/programs
+mkdir -p $disk
+for part in /dev/disk/by-id/virtio-programs-part1 /dev/disk/by-id/virtio-programs; do
+  [ -e $part ] && mount -o ro -t vfat $part $disk && break
+done
+mountpoint -q $disk || exit 0
+cp -r $disk/. /home/user/Desktop/ && chown -R user: /home/user/Desktop
+umount $disk

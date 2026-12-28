@@ -1,0 +1,10 @@
+[Unit]
+Description=Copy the user's own programs onto the desktop
+Before=desktop.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/desktop/copy-programs
+
+[Install]
+WantedBy=multi-user.target

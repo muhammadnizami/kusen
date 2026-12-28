@@ -1,0 +1,60 @@
+# Builds the demo and tries it on Windows with the same steps that a person takes (FSD 006).
+name: Demo
+on:
+  push:
+    paths: ['demo/**', '.github/workflows/demo.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    container:
+      image: debian:trixie
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        with:
+          path: build/wine
+          key: wine-${{ hashFiles('wine/**', '!wine/**/*.md') }}
+          fail-on-cache-miss: true
+      - run: apt-get update -q && apt-get install -yq --no-install-recommends ca-certificates e2fsprogs gcc-mingw-w64-x86-64 gpg mmdebstrap python3 qemu-utils rustup
+      - run: bash image/build.sh build/image
+      - run: bash demo/build.sh build/image build/demo
+      - uses: actions/upload-artifact@v7
+        with:
+          name: demo
+          path: build/demo
+          retention-days: 14
+          include-hidden-files: true
+
+  try:
+    name: Try it on Windows
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: demo
+          path: demo-package
+      - name: Install QEMU
+        run: choco install qemu -y --no-progress; & 'C:\Program Files\qemu\qemu-system-x86_64.exe' --version
+      - run: python -m pip install --quiet pillow
+      - name: Start it, with a program of the user's own
+        run: |
+          New-Item -ItemType Directory -Force demo-package\programs | Out-Null
+          Copy-Item 'C:\Program Files\Git\git-bash.exe' demo-package\programs\own.exe
+          python demo\try.py demo-package pictures
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: comparison
+          path: |
+            pictures
+            demo-package/console.log
