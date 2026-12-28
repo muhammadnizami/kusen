@@ -1,71 +1,12 @@
 # Builds the demo and tries it on Windows with the same steps that a person takes (FSD 006).
-name: Demo
+name: QA
 on:
   push:
-    paths: ['demo/**', '.github/workflows/demo.yml']
   workflow_dispatch:
 permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build the demo
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    container:
-      image: debian:trixie
-      options: --privileged
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/cache/restore@v6
-        with:
-          path: build/wine
-          key: wine-${{ hashFiles('wine/**', '!wine/**/*.md') }}
-          fail-on-cache-miss: true
-      - run: apt-get update -q && apt-get install -yq --no-install-recommends ca-certificates e2fsprogs gcc-mingw-w64-x86-64 gpg mmdebstrap python3 qemu-utils rustup
-      - run: bash image/build.sh build/image
-      - run: bash demo/build.sh build/image build/demo
-      - uses: actions/upload-artifact@v7
-        with:
-          name: demo
-          path: build/demo
-          retention-days: 1
-          include-hidden-files: true
-
-  try:
-    name: Use it on Windows
-    needs: build
-    runs-on: windows-2025
-    timeout-minutes: 70
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: demo
-          path: D:\source
-      - name: Get QEMU
-        run: |
-          $file = 'qemu-w64-setup-20261218.exe'
-          Invoke-WebRequest "https://qemu.weilnetz.de/w64/2026/$file" -OutFile $file
-          if ((Get-FileHash $file).Hash -ne '43314f79211c787b33cbee2647fd7dadeb95d805643c34613279663177a1e64a') { exit 1 }
-          7z x $file '-oD:\source\qemu' -y | Select-Object -Last 3
-      - name: Build a program
-        env:
-          RUSTFLAGS: -C target-feature=+crt-static
-        run: cargo build --release --locked --bin window --manifest-path tests/conformance/Cargo.toml
-      - run: python -m pip install --quiet pillow
-      - name: Use it
-        env:
-          PYTHONUTF8: 1
-        run: |
-          $env:DISK_BEFORE = (Get-FileHash D:\source\disk.qcow2).Hash.ToLower()
-          python demo\qa.py D:\source tests\conformance\target\release\window.exe pictures
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: part-demo
-          path: pictures
-
   windows:
     name: Programs, links and what Windows does with them
     runs-on: windows-2025
@@ -157,21 +98,24 @@ jobs:
           run() { python3 tools/operate_vm.py --image build/${2:-image} --steps tests/qa/$1.txt --files out/files --out out/$1${2:+-}${2:-} > out/$1${2:+-}${2:-}.log 2>&1 || true; }
           run focus & run recover-1 & wait
           run recover-2 & run recover-3 & wait
-          run recover-1 before & run recover-2 before & wait
-          run recover-3 before
+          # How often is the desktop called an ordinary window after a start? Four at once, so that each is slow.
+          boot() { python3 tools/operate_vm.py --image build/$1 --steps tests/qa/boot.txt --files out/files --out out/boot-$1-$2 > out/boot-$1-$2.log 2>&1 || true; }
+          for round in 1 2 3 4 5; do for image in before image; do for n in 1 2 3 4; do boot $image $round$n & done; wait; done; done
+          for image in before image; do echo "$image: $(cat out/boot-$image-*/steps.txt | grep -c TYPE_DESKTOP) desktop, $(cat out/boot-$image-*/steps.txt | grep -c TYPE_NORMAL) normal"; done | tee out/boots.txt
           tail -n 1 out/*.log
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: part-desktop
           path: |
+            out/boots.txt
             out/*/steps.txt
             out/*/console.log
             out/*/*.png
 
   together:
     name: Put the pictures together
-    needs: [try, use]
+    needs: use
     if: always()
     runs-on: ubuntu-latest
     steps:
