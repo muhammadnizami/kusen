@@ -28,7 +28,7 @@ del temporary\test.txt
 set "TMP=temporary"
 set "TEMP=temporary"
 if not defined DEMO_ACCEL set "DEMO_ACCEL=tcg,thread=multi"
-if not defined DEMO_DISPLAY set "DEMO_DISPLAY=gtk"
+if not defined DEMO_DISPLAY set "DEMO_DISPLAY=gtk,zoom-to-fit=off"
 echo The demo is starting. The desktop appears after about a minute, because everything is calculated in software.
 "%QEMU%" %PARTS% -name "Demo" -machine q35 -accel %DEMO_ACCEL% -cpu max -smp 4 -m 2048 -no-reboot -nic none ^
   -vga none -device virtio-vga,xres=1280,yres=800 -device virtio-tablet-pci -device virtio-keyboard-pci -display %DEMO_DISPLAY% ^
