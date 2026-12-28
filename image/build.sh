@@ -52,7 +52,7 @@ HOME_URL="$(brand website)"
 END
 brand id > "$root/etc/hostname"
 chroot "$root" useradd --create-home --shell /bin/bash user
-chroot "$root" systemctl enable --quiet test-run.service screen.service window-manager.service wine.service desktop.service
+chroot "$root" systemctl enable --quiet test-run.service screen.service window-manager.service wine.service desktop.service mark-desktop.service
 chroot "$root" systemctl mask --quiet getty@tty1.service
 # Sets up Wine once here instead of at every first start.
 chroot "$root" runuser -u user -- mkdir /home/user/Desktop

@@ -4,6 +4,11 @@ until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
 run cp /run/job/files/window.exe /home/user/Desktop/normal.exe; pgrep -f 'desktop[.]exe' > /run/desktop
 wait 3
 run env DISPLAY=:0 xprop -root _NET_ACTIVE_WINDOW; env DISPLAY=:0 xprop -name desktop
+# R18: the desktop stays known as the desktop when something calls it an ordinary window again. It once happened by itself.
+until 5 env DISPLAY=:0 xprop -name desktop _NET_WM_WINDOW_TYPE | grep TYPE_DESKTOP
+wait 1
+run env DISPLAY=:0 xprop -name desktop -f _NET_WM_WINDOW_TYPE 32a -set _NET_WM_WINDOW_TYPE _NET_WM_WINDOW_TYPE_NORMAL
+until 5 env DISPLAY=:0 xprop -name desktop _NET_WM_WINDOW_TYPE | grep TYPE_DESKTOP
 
 # R5: the keyboard works although the mouse was never used, and again after a window was closed.
 keys down
