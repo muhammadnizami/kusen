@@ -33,6 +33,15 @@ cp "$here/copy-programs.service" "$work/disk/etc/systemd/system/"
 chroot "$work/disk" systemctl enable --quiet copy-programs.service
 # This belongs to the tests. Without its disk it switches the machine off.
 chroot "$work/disk" systemctl disable --quiet test-run.service
+# QEMU's window offers a small screen at first, so say which size it should have.
+mkdir -p "$work/disk/etc/X11/xorg.conf.d"
+cat > "$work/disk/etc/X11/xorg.conf.d/screen-size.conf" <<END
+Section "Monitor"
+  Identifier "Virtual-1"
+  Modeline "1280x800" 83.50 1280 1352 1480 1680 800 803 809 831 -hsync +vsync
+  Option "PreferredMode" "1280x800"
+EndSection
+END
 umount "$work/disk"
 
 qemu-img convert -c -f raw -O qcow2 "$work/root.img" "$out/disk.qcow2"

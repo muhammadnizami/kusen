@@ -13,6 +13,7 @@ EnvironmentFile=/etc/os-release
 ExecStartPre=/usr/local/lib/desktop/wait-for-screen
 ExecStartPre=/usr/local/lib/desktop/wait-for-wine
 ExecStart=/usr/local/bin/wine /usr/local/lib/desktop/desktop.exe
+ExecStartPost=-/usr/local/lib/desktop/mark-desktop
 Restart=always
 # So that switching off never waits long for it (FSD 005, R13).
 TimeoutStopSec=5

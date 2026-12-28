@@ -2,7 +2,7 @@
 name: Demo
 on:
   push:
-    paths: ['demo/**', 'desktop/**', 'image/**', 'branding/**', '.github/workflows/demo.yml']
+    paths: ['demo/**', 'desktop/**', 'image/**', 'branding/**', 'tests/conformance/**', '.github/workflows/demo.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -54,15 +54,13 @@ jobs:
           $said = '' | & D:\alone\start.cmd | Out-String; $said
           if ($said -notmatch 'unpack the whole file first') { exit 1 }
           exit 0
-      # Unpacked, not installed, exactly as the guide says.
+      # Unpacked, not installed, as the guide says. 7-Zip makes one more folder.
       - name: Get QEMU
         run: |
           $file = 'qemu-w64-setup-20261218.exe'
           Invoke-WebRequest "https://qemu.weilnetz.de/w64/2026/$file" -OutFile $file
           if ((Get-FileHash $file).Hash -ne '43314f79211c787b33cbee2647fd7dadeb95d805643c34613279663177a1e64a') { exit 1 }
-          7z x $file '-oD:\demo tést & more (100%)\qemu' -y | Select-Object -Last 5
-          Get-ChildItem 'D:\demo tést & more (100%)\qemu' | Select-Object -First 200 -ExpandProperty Name | Join-String -Separator ' '
-          & 'D:\demo tést & more (100%)\qemu\qemu-system-x86_64.exe' --version; "ended with $LASTEXITCODE"
+          7z x $file '-oD:\demo tést & more (100%)\qemu\qemu-w64-setup-20261218' -y | Select-Object -Last 5
       - run: python -m pip install --quiet pillow
       - name: Start it as it was downloaded, then with a program of the user's own
         run: |

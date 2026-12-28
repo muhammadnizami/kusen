@@ -32,8 +32,33 @@ until 10 . /etc/os-release; env DISPLAY=:0 xdotool search --onlyvisible --name "
 wait 1
 keys ret
 until 5 . /etc/os-release; ! env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
+# The same with the space bar.
+wait 2
+keys ret
+until 10 . /etc/os-release; env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
+wait 1
+keys spc
+until 5 . /etc/os-release; ! env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
+wait 2
+keys ret
+until 10 . /etc/os-release; env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
+wait 1
+keys ret
+until 5 . /etc/os-release; ! env DISPLAY=:0 xdotool search --onlyvisible --name "^$NAME$"
 run rm /home/user/Desktop/broken.exe
 wait 2
+# And after the only window was minimised with its button: Enter opens a second one.
+double-click 50 52
+until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+wait 1
+click 420 15
+until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+wait 1
+keys ret
+until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+run pkill -f 'Desktop.normal[.]exe'
+until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^strip$'
+wait 1
 
 # R14: half a program in the folder, and one that arrives slowly.
 run cd /home/user/Desktop; from=/usr/local/lib/wine/x86_64-windows/notepad.exe; size=$(stat -Lc %s $from); echo $from $size; for part in 5 20 40 60 80 99; do head -c $((size * part / 100)) $from > part$part.exe; done; for n in $(seq 0 19); do dd if=$from bs=$((size / 20 + 1)) skip=$n count=1 2>/dev/null >> slow.exe; sleep 0.2; done; cmp $from slow.exe
