@@ -1,0 +1,16 @@
+[Unit]
+Description=Tells the window manager which window is the desktop
+After=screen.service window-manager.service
+StartLimitIntervalSec=0
+
+[Service]
+User=user
+Environment=DISPLAY=:0
+ExecStart=/usr/local/lib/desktop/mark-desktop
+Restart=always
+RestartSec=0.2
+# So that switching off never waits long for it (FSD 005, R13).
+TimeoutStopSec=5
+
+[Install]
+WantedBy=multi-user.target
