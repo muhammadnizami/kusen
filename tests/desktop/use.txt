@@ -203,7 +203,9 @@ click 1000 700
 until 5 env DISPLAY=:0 xdotool getwindowfocus getwindowname | grep -x 'Test: outside'
 keys alt+tab
 until 5 env DISPLAY=:0 xdotool getwindowfocus getwindowname | grep -x 'Test: normal'
-run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' windowminimize
+# With its button. The window is where C3 left it.
+picture C14-before-minimising
+click 914 435
 until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
 click 1000 700
 wait 1

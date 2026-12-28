@@ -86,7 +86,7 @@ until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' get
 run pkill -f 'large.normal[.]exe'
 until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
 # small.lnk asks for a minimised window. It is in the strip at the bottom.
-double-click 50 468
+double-click 50 572
 until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^strip$' && pgrep -f 'large.normal[.]exe'
 run ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
 click 90 784
