@@ -125,6 +125,7 @@ pub fn problem_while_loading(exit_code: u32) -> Option<&'static str> {
 pub fn rescue(window: [i32; 4], screen: (i32, i32), just_opened: bool) -> Option<(i32, i32)> {
     const REACH: i32 = 60; // this much of the title bar has to stay visible
     const EDGE: i32 = 10; // for the invisible edges of a window
+    const LINE: i32 = 1;
     let [left, top, right, bottom] = window;
     let reachable = if just_opened {
         top > -EDGE && top <= screen.1 - BOTTOM && left > -EDGE && right < screen.0 + EDGE
@@ -134,8 +135,8 @@ pub fn rescue(window: [i32; 4], screen: (i32, i32), just_opened: bool) -> Option
     if reachable {
         return None;
     }
-    let inside = |at: i32, length: i32, space: i32| at.min(space - length).max(0);
-    let place = (inside(left, right - left, screen.0), inside(top, bottom - top, screen.1));
+    // The window manager draws a line around the window that Windows does not count.
+    let place = (left.min(screen.0 - (right - left) - LINE).max(LINE), top.min(screen.1 - (bottom - top)).max(0));
     (place != (left, top)).then_some(place)
 }
 
@@ -249,17 +250,17 @@ mod tests {
         for whole in [[0, 0, 300, 200], [-4, -4, 1284, 804], [980, 760, 1280, 960]] {
             assert_eq!(rescue(whole, screen, true), None, "{whole:?}");
         }
-        assert_eq!(rescue([1220, 100, 1520, 300], screen, true), Some((980, 100)));
-        assert_eq!(rescue([-240, 100, 60, 300], screen, true), Some((0, 100)));
+        assert_eq!(rescue([1220, 100, 1520, 300], screen, true), Some((979, 100)));
+        assert_eq!(rescue([-240, 100, 60, 300], screen, true), Some((1, 100)));
         assert_eq!(rescue([100, 770, 400, 970], screen, true), Some((100, 600)));
         // Wider than the screen: its left side counts, and it is not moved again and again.
-        assert_eq!(rescue([-100, 0, 1400, 700], screen, true), Some((0, 0)));
-        assert_eq!(rescue([0, 0, 1500, 700], screen, true), None);
-        assert_eq!(rescue([20000, 100, 20300, 300], screen, false), Some((980, 100)));
+        assert_eq!(rescue([-100, 0, 1400, 700], screen, true), Some((1, 0)));
+        assert_eq!(rescue([1, 0, 1501, 700], screen, true), None);
+        assert_eq!(rescue([20000, 100, 20300, 300], screen, false), Some((979, 100)));
         assert_eq!(rescue([100, 20000, 400, 20200], screen, false), Some((100, 600)));
         assert_eq!(rescue([100, -1000, 400, -800], screen, false), Some((100, 0)));
-        assert_eq!(rescue([-1000, 100, -700, 300], screen, false), Some((0, 100)));
+        assert_eq!(rescue([-1000, 100, -700, 300], screen, false), Some((1, 100)));
         // Bigger than the screen: the title bar counts.
-        assert_eq!(rescue([-3000, -50, 0, 2000], screen, false), Some((0, 0)));
+        assert_eq!(rescue([-3000, -50, 0, 2000], screen, false), Some((1, 0)));
     }
 }

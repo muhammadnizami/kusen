@@ -28,9 +28,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends python3-pil
       - name: Test the tools
         working-directory: tools
-        run: python3 -m unittest -v
+        run: /usr/bin/python3 -m unittest -v
       - name: The other two repositories start the safety check, too (FSD 003, C9)
         run: |
           for name in docs skills; do
@@ -90,8 +91,8 @@ jobs:
         run: |
           $shell = New-Object -ComObject WScript.Shell
           New-Item -ItemType Directory C:\gone | Out-Null; Copy-Item out\window.exe C:\gone\here.exe
-          foreach ($link in @(('gone', 'C:\gone\here.exe', ''), ('args', 'C:\windows\system32\notepad.exe', 'C:\linked.txt'), ('dead', 'C:\nothing\here.exe', ''))) {
-            $made = $shell.CreateShortcut("$pwd\out\$($link[0]).lnk"); $made.TargetPath = $link[1]; $made.Arguments = $link[2]; $made.Save()
+          foreach ($link in @(('gone', 'C:\gone\here.exe', ''), ('args', 'C:\windows\system32\notepad.exe', 'C:\linked.txt'), ('dead', 'C:\nothing\here.exe', ''), ('large', 'C:\windows\system32\notepad.exe', ''))) {
+            $made = $shell.CreateShortcut("$pwd\out\$($link[0]).lnk"); $made.TargetPath = $link[1]; $made.Arguments = $link[2]; if ($link[0] -eq 'large') { $made.WindowStyle = 3 }; $made.Save()
           }
       - uses: actions/upload-artifact@v7
         with:
@@ -231,10 +232,11 @@ jobs:
         if: ${{ !cancelled() && steps.image.outcome == 'success' }}
         run: |
           mkdir -p out/report
-          { echo; echo '## Measurements'; echo; echo 'Open files and requests show how much Windows programs ask of the shared part of Wine. Less is better. There are no limits for these numbers yet.'; echo; sed 's/^/- /' out/use/measures.txt; grep -hE '^ +[a-zA-Z ]+ = [0-9]+( MB)?$' out/use/steps.txt | sed 's/^ */- /'; } | tee -a out/report/README.md >> "$GITHUB_STEP_SUMMARY"
+          { echo; echo '## Measurements'; echo; echo 'Open files and requests show how much Windows programs ask of the shared part of Wine. Less is better. The limits are 2500 and 4500.'; echo; sed 's/^/- /' out/use/measures.txt; grep -hE '^ +[a-zA-Z ]+ = [0-9]+( MB)?$' out/use/steps.txt | sed 's/^ */- /'; } | tee -a out/report/README.md >> "$GITHUB_STEP_SUMMARY"
           for number in 'from power-on to the desktop' 'first start of a program' 'second start of the same program' 'memory in use' 'open files' 'requests to the shared part of Wine during the second start'; do
             grep "^- $number = [0-9]" out/report/README.md
           done
+          awk -F' = ' '/^- open files/ && $2 > 2500 || /^- requests/ && $2 > 4500 {print "too many: " $0; bad = 1} END {exit bad}' out/report/README.md
       - name: Start a 32-bit program, and see that Wine uses NTSYNC
         if: ${{ !cancelled() && steps.image.outcome == 'success' }}
         run: |

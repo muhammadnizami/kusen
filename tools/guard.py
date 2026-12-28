@@ -90,7 +90,7 @@ SECRETS = {
     "GitLab or npm token": r"\b(glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{36})",
     "Anthropic or OpenAI key": r"\bsk-(?=[A-Za-z_-]{0,200}\d)[A-Za-z0-9_-]{20,}",
     "AWS key": r"\bA[KS]IA[0-9A-Z]{16}\b",
-    "Slack token": r"\b(xox[abprs]|xapp)-[A-Za-z0-9-]{10,}",
+    "Slack token": r"\b(xox[abprs]|xapp)-[A-Za-z0-9-]{10,}|hooks\.slack\.com/(services|workflows|triggers)/\w+/\w+/\w{8,}",
     "Google key": r"\b(AIza[A-Za-z0-9_-]{35}|GOCSPX-[A-Za-z0-9_-]{20,})",
     "Stripe key": r"\b([sr]k_(live|test)|whsec)_[A-Za-z0-9]{16,}",
     "session token": r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.",

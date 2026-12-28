@@ -196,6 +196,19 @@ click 1000 700
 until 5 env DISPLAY=:0 xdotool getactivewindow getwindowname | grep -x 'Test: outside'
 keys alt+tab
 until 5 env DISPLAY=:0 xdotool getactivewindow getwindowname | grep -x 'Test: normal'
+# Also after a click on the desktop, which is not one of them. A minimised window comes back with the keyboard.
+click 300 700
+wait 1
+click 1000 700
+until 5 env DISPLAY=:0 xdotool getwindowfocus getwindowname | grep -x 'Test: outside'
+keys alt+tab
+until 5 env DISPLAY=:0 xdotool getwindowfocus getwindowname | grep -x 'Test: normal'
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$' windowminimize
+until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: normal$'
+click 1000 700
+wait 1
+keys alt+tab
+until 5 env DISPLAY=:0 xdotool getwindowfocus getwindowname | grep -x 'Test: normal'
 
 # C11: the desktop itself is stopped.
 run pgrep -f 'desktop[.]exe' > /run/desktop; cat /run/desktop; pkill -9 -f 'desktop[.]exe'

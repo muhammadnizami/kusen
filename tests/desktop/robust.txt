@@ -62,6 +62,11 @@ run runuser -u user -- env HOME=/home/user DISPLAY=:0 WINEDEBUG=-all wine /run/j
 expect gone.lnk cannot start.
 expect It is a link to a file that does not exist:
 keys ret
+# large.lnk asks to open its program maximised.
+double-click 50 364
+until 10 env DISPLAY=:0 xdotool search --onlyvisible --name 'Notepad$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 <= 10 && $6 <= 60 && $8 >= 1260 && $10 >= 700)} END {exit !good}'
+run pkill -f 'notepad[.]exe'
+until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name 'Notepad$'
 run rm /home/user/Desktop/*.lnk
 
 # R13: a full-screen program crashes. The mouse still works afterwards.
@@ -122,6 +127,22 @@ wait 1
 click 90 784
 until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: without-title$'
 run pkill -9 -f 'without-title[.]exe'
+# R15: the screen gets smaller while a program hangs. A click at the bottom brings its window back.
+run env DISPLAY=:0 xrandr --size 1920x1080
+until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$' getwindowgeometry | grep 'Geometry: 1920x1079'
+double-click 50 52
+until 10 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang$'
+run env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang$' windowmove --sync 1400 850
+wait 5
+run env DISPLAY=:0 xdotool mousemove 1500 950 click 1
+wait 7
+run env DISPLAY=:0 xrandr --size 1280x800
+until 8 env DISPLAY=:0 xdotool search --onlyvisible --name '^strip$' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 == 0 && $6 == 768)} END {exit !good}'
+click 90 784
+until 5 env DISPLAY=:0 xdotool search --onlyvisible --name '^Test: hang' getwindowgeometry --shell | tr '\n' ';' | awk -F'[=;]' '{good = ($4 >= 10 && $6 >= 60 && $4 + $8 <= 1280 && $6 <= 800)} END {exit !good}'
+picture robust-hanging-smaller-screen
+run pkill -9 -f 'Desktop.hang[.]exe'
+until 5 ! env DISPLAY=:0 xdotool search --onlyvisible --name '^strip$'
 
 # R3: more icons than fit at the usual size.
 run cd /home/user/Desktop; rm *; for n in $(seq -w 120); do cp /run/job/files/window.exe program$n.exe; done

@@ -48,7 +48,8 @@ fn try_to_start(path: &Path) -> Result<(), String> {
         return Err("The file is damaged or not complete.".into());
     }
     let (options, folder) = link.as_ref().map_or(("", None), |link| (link.options.as_str(), Some(link.folder.as_path()).filter(|folder| folder.is_dir())));
-    let process = start_program(program, options, folder.or(program.parent())).map_err(logic::problem_at_start)?;
+    let show = link.as_ref().map_or(SW_SHOWNORMAL, |link| link.show);
+    let process = start_program(program, options, folder.or(program.parent()), show).map_err(logic::problem_at_start)?;
     unsafe {
         let mut code = 0;
         let ended = WaitForSingleObject(process, LOADING) == 0 && GetExitCodeProcess(process, &mut code) != 0;
@@ -61,12 +62,13 @@ fn try_to_start(path: &Path) -> Result<(), String> {
 }
 
 /// Starts a program. Returns the process, or the error code.
-fn start_program(path: &Path, options: &str, folder: Option<&Path>) -> Result<Handle, u32> {
+fn start_program(path: &Path, options: &str, folder: Option<&Path>, show: i32) -> Result<Handle, u32> {
     let program = wide(&path.to_string_lossy());
     let mut command = wide(format!("\"{}\" {options}", path.display()).trim_end());
     let folder = folder.map(|folder| wide(&folder.to_string_lossy()));
     unsafe {
-        let startup = StartupInfo { size: size_of::<StartupInfo>() as u32, ..zeroed() };
+        let mut startup = StartupInfo { size: size_of::<StartupInfo>() as u32, show: show as u16, ..zeroed() };
+        startup.place_and_size[7] = STARTF_USESHOWWINDOW;
         let mut started: ProcessInformation = zeroed();
         if CreateProcessW(program.as_ptr(), command.as_mut_ptr(), null(), null(), 0, 0, null(), folder.as_ref().map_or(null(), |f| f.as_ptr()), &startup, &mut started) == 0 {
             return Err(GetLastError());
@@ -76,12 +78,15 @@ fn start_program(path: &Path, options: &str, folder: Option<&Path>) -> Result<Ha
     }
 }
 
-/// Shows a minimised window whose program does not answer. Only the window manager can do that.
+/// Shows a minimised window whose program does not answer, and moves it if a place is given.
+/// Only the window manager can do that.
 /// On Windows itself this does nothing.
-pub fn activate_hanging(window: Handle) {
+pub fn activate_hanging(window: Handle, place: Option<(i32, i32)>) {
     let number = unsafe { GetPropW(window, wide("__wine_x11_whole_window").as_ptr()) } as usize;
     if number != 0 {
-        if let Ok(process) = start_program(Path::new(r"Z:\usr\bin\xdotool"), &format!("windowactivate {number}"), None) {
+        // xdotool counts from the inside of a window: 4 pixels of edge, 30 with the title bar.
+        let options = format!("windowactivate {number}") + &place.map_or(String::new(), |(x, y)| format!(" windowmove {number} {} {}", x + 4, y + 30));
+        if let Ok(process) = start_program(Path::new(r"Z:\usr\bin\xdotool"), &options, None, SW_SHOWNORMAL) {
             unsafe { CloseHandle(process) };
         }
     }

@@ -14,6 +14,8 @@ pub struct Link {
     pub target: PathBuf,
     pub options: String,
     pub folder: PathBuf,
+    /// How the window should open: as usual, minimised or maximised.
+    pub show: i32,
 }
 
 /// An object of Windows. Its first field points to a list of its functions.
@@ -38,6 +40,7 @@ pub fn read(path: &Path) -> Option<Link> {
     type Load = unsafe extern "system" fn(Handle, *const u16, u32) -> i32;
     type GetPath = unsafe extern "system" fn(Handle, *mut u16, i32, Handle, u32) -> i32;
     type GetText = unsafe extern "system" fn(Handle, *mut u16, i32) -> i32;
+    type GetNumber = unsafe extern "system" fn(Handle, *mut i32) -> i32;
     let file = wide(&path.to_string_lossy());
     unsafe {
         let mut object = null_mut();
@@ -62,6 +65,8 @@ pub fn read(path: &Path) -> Option<Link> {
         let folder = as_string(&text);
         text[0] = 0;
         transmute::<Handle, GetText>(link.function(10))(link.0, text.as_mut_ptr(), text.len() as i32);
-        (!target.is_empty()).then(|| Link { target: target.into(), options: as_string(&text), folder: folder.into() })
+        let mut show = SW_SHOWNORMAL;
+        transmute::<Handle, GetNumber>(link.function(14))(link.0, &mut show);
+        (!target.is_empty()).then(|| Link { target: target.into(), options: as_string(&text), folder: folder.into(), show })
     }
 }

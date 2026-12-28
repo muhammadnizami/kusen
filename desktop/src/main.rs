@@ -274,6 +274,17 @@ fn free_the_mouse() {
     }
 }
 
+/// Gives the desktop the keyboard when no window is open any more. The window manager does not
+/// do it, because the desktop is not one of the windows that Alt+Tab goes through.
+fn take_the_keyboard(desktop: Handle) {
+    unsafe {
+        let nobody = with(|state| state.nobody_active) > 0;
+        if nobody && program_windows().iter().all(|&window| IsIconic(window) != 0) {
+            SetForegroundWindow(desktop);
+        }
+    }
+}
+
 fn write(context: Handle, text: &str, area: Rect, format: u32, colour: u32) {
     let text = wide(text);
     unsafe {
@@ -372,6 +383,7 @@ unsafe extern "system" fn desktop_procedure(window: Handle, message: u32, wide: 
             follow_the_screen(window);
             look_at_windows();
             free_the_mouse();
+            take_the_keyboard(window);
         }
         WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => {
             let (x, y) = point(long);
@@ -418,7 +430,10 @@ unsafe extern "system" fn strip_procedure(window: Handle, message: u32, wide: us
             });
             if let Some(chosen) = chosen {
                 if IsHungAppWindow(chosen) != 0 {
-                    start::activate_hanging(chosen);
+                    let mut at = Rect::default();
+                    let known = GetWindowRect(chosen, &mut at) != 0 && IsIconic(chosen) == 0 && IsZoomed(chosen) == 0;
+                    let place = if known { logic::rescue([at.left, at.top, at.right, at.bottom], screen(), true) } else { None };
+                    start::activate_hanging(chosen, place);
                 } else {
                     ShowWindowAsync(chosen, SW_RESTORE);
                     SetForegroundWindow(chosen);

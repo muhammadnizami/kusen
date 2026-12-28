@@ -1,0 +1,45 @@
+Give the keyboard to windows that come back.
+
+A minimised window that came back with Alt+Tab was shown, but did not become
+active. This is a change of Zhiyi Zhang from a later version of Wine
+(commit d56f36c1aa0927a19d74bef66586572ad57322de), adapted to this one.
+It can go when our Wine contains it.
+
+Work item: https://github.com/muhammadnizami/kusen/issues/26
+Specification: FSD 002, R18
+Test: C14 in tests/desktop/use.txt
+
+--- a/dlls/win32u/message.c
++++ b/dlls/win32u/message.c
+@@ -2232,15 +2232,16 @@
+         window_rect = map_rect_raw_to_virt( window_rect, get_thread_dpi() );
+ 
+         if (foreground) set_foreground_window( foreground, FALSE, TRUE );
+-        switch (state_cmd)
++        switch (LOWORD(state_cmd))
+         {
+         case SC_RESTORE:
++            if (HIWORD(state_cmd)) NtUserSetActiveWindow( hwnd );
+             /* a maximized window keeps its own normal place, openbox may not know it (yet) */
+             if (!(get_window_long( hwnd, GWL_STYLE ) & WS_MAXIMIZE))
+                 NtUserSetInternalWindowPos( hwnd, SW_SHOW, &window_rect, NULL );
+             /* fallthrough */
+         default:
+-            send_message( hwnd, WM_SYSCOMMAND, state_cmd, 0 );
++            send_message( hwnd, WM_SYSCOMMAND, LOWORD(state_cmd), 0 );
+             break;
+         case 0:
+             if (!swp_flags) break;
+--- a/dlls/winex11.drv/window.c
++++ b/dlls/winex11.drv/window.c
+@@ -1699,8 +1699,9 @@
+         }
+         else if (old_style & (WS_MINIMIZE | WS_MAXIMIZE))
+         {
++            BOOL activate = (old_style & (WS_MINIMIZE | WS_VISIBLE)) == (WS_MINIMIZE | WS_VISIBLE);
+             TRACE( "restoring win %p/%lx\n", data->hwnd, data->whole_window );
+-            return SC_RESTORE;
++            return MAKELONG(SC_RESTORE, activate);
+         }
+     }
+     if (!(old_style & WS_MINIMIZE) && (new_style & WS_MINIMIZE))
