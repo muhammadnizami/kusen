@@ -63,5 +63,120 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: comparison
+          name: part-demo
           path: pictures
+
+  windows:
+    name: Programs, links and what Windows does with them
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        working-directory: tests/conformance
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          rustup target add i686-pc-windows-msvc
+          cargo build --release --locked --bin window --bin look
+          cargo build --release --locked --bin window --target i686-pc-windows-msvc
+          mkdir ..\..\out\qa, ..\..\out\links | Out-Null
+          Copy-Item target\release\window.exe, target\release\look.exe ..\..\out
+          Copy-Item target\i686-pc-windows-msvc\release\window.exe ..\..\out\qa\links-32.exe
+      - name: Links, and what Windows does with them
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory 'C:\qa\my folder' -Force | Out-Null
+          $letters = "C:\qa\links Gr$([char]0xF6)$([char]0xDF)e & Co (1).exe"
+          Copy-Item out\window.exe C:\qa\links.exe; Copy-Item out\window.exe $letters; Copy-Item out\qa\links-32.exe C:\qa
+          Set-Content C:\qa\note.txt text; Set-Content C:\qa\no-program.exe text
+          $shell = New-Object -ComObject WScript.Shell
+          $list = @(
+            @('a-args', 'C:\qa\links.exe', '"two words" plain "say \"hi\"" C:\end\', 'C:\qa\my folder', 1),
+            @('b-nofolder', 'C:\qa\links.exe', '', 'C:\not there', 1),
+            @('c-max', 'C:\qa\links.exe', '1', 'C:\qa', 3),
+            @('d-min', 'C:\qa\links.exe', '2', 'C:\qa', 7),
+            @('e-letters', $letters, "$([char]0xE4)$([char]0xF6) x", 'C:\qa', 1),
+            @('f-env', '%windir%\system32\notepad.exe', '', '%windir%', 1),
+            @('g-folder', 'C:\qa\my folder', '', '', 1),
+            @('h-link', 'C:\qa\a.lnk', '', '', 1),
+            @('i-text', 'C:\qa\note.txt', '', '', 1),
+            @('j-notepad-max', 'C:\windows\system32\notepad.exe', '', '', 3),
+            @('k-notepad-min', 'C:\windows\system32\notepad.exe', '', '', 7),
+            @('l-broken', 'C:\qa\no-program.exe', '', '', 1),
+            @('m-32', 'C:\qa\links-32.exe', '32', 'C:\qa', 3))
+          Set-Content C:\qa\a.lnk x
+          foreach ($l in $list) { $m = $shell.CreateShortcut("$pwd\out\links\$($l[0]).lnk"); $m.TargetPath = $l[1]; $m.Arguments = $l[2]; $m.WorkingDirectory = $l[3]; $m.WindowStyle = $l[4]; $m.Save() }
+          foreach ($n in 'a-args', 'b-nofolder', 'c-max', 'd-min', 'e-letters', 'm-32') {
+            Remove-Item C:\test-record.txt -ErrorAction SilentlyContinue
+            try { $p = Start-Process "$pwd\out\links\$n.lnk" -PassThru -ErrorAction Stop } catch { "$n : $_" }
+            Start-Sleep 2
+            "$n on Windows: " + ((Get-Content C:\test-record.txt -Encoding UTF8 -ErrorAction SilentlyContinue) -join '; ')
+            Get-Process links* -ErrorAction SilentlyContinue | Stop-Process -Force
+          }
+          exit 0
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: out
+          retention-days: 1
+
+  use:
+    name: Use the desktop
+    needs: windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: debian:trixie
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        with:
+          path: build/wine
+          key: wine-${{ hashFiles('wine/**', '!wine/**/*.md') }}
+          fail-on-cache-miss: true
+      - run: apt-get update -q && apt-get install -yq --no-install-recommends ca-certificates e2fsprogs gcc-mingw-w64-x86-64 gpg mmdebstrap python3 python3-pil qemu-system-x86 rustup sbsigntool
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows
+          path: out/files
+      - run: cp tests/qa/*.sh out/files/ && python3 tests/qa/damage.py out/files/links out/files/damaged && find out/files | head -50
+      - id: image
+        run: bash image/build.sh build/image > build.log 2>&1 || { tail -50 build.log; exit 1; }
+      # The same tests with the state before the change, to tell what is new.
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          path: before
+      - run: mkdir -p before/build && cp -r build/wine before/build/ && bash before/image/build.sh build/before > build.log 2>&1 || { tail -50 build.log; exit 1; }
+      - name: Use it
+        shell: bash
+        run: |
+          bad=0
+          run() { python3 tools/operate_vm.py --image build/${2:-image} --steps tests/qa/$1.txt --files out/files --out out/$1${2:+-}${2:-} > out/$1${2:+-}${2:-}.log 2>&1 || true; }
+          run links & run menu & run menu before & wait
+          tail -n 1 out/*.log
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: part-desktop
+          path: |
+            out/*/steps.txt
+            out/*/console.log
+            out/*/*.png
+
+  together:
+    name: Put the pictures together
+    needs: [try, use]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: part-*
+          path: parts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: comparison
+          path: parts

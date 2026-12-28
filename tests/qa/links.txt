@@ -1,7 +1,7 @@
 until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
 run cp /run/job/files/*.sh /usr/local/bin/; chmod 755 /usr/local/bin/*.sh; pgrep -f 'desktop[.]exe' > /run/desktop; true
 wait 2
-run cd /home/user/.wine/drive_c; cp -r /run/job/files/qa . ; mkdir -p 'qa/my folder'; cp /run/job/files/window.exe qa/links.exe; cp /run/job/files/window.exe 'qa/links Größe & Co (1).exe'; echo text > qa/note.txt; echo text > qa/no-program.exe; chown -R user: qa; ls -l qa; true
+run cd /home/user/.wine/drive_c; cp -r /run/job/files/qa . ; mkdir -p 'qa/my folder'; cp /run/job/files/window.exe qa/links.exe; cp /run/job/files/window.exe 'qa/links GrÃ¶ÃŸe & Co (1).exe'; echo text > qa/note.txt; echo text > qa/no-program.exe; chown -R user: qa; ls -l qa; true
 run rm -f /home/user/Desktop/*; cp /run/job/files/links/*.lnk /home/user/Desktop/; chown user: /home/user/Desktop/*; ls /home/user/Desktop; true
 wait 3
 picture link-icons

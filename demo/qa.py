@@ -142,79 +142,42 @@ def attempt(folder, port, seconds=25):
     say("  ended with", code)
 
 
-@case("the guide: 'Extract files' of 7-Zip, with the folder qemu as the place")
-def extract():
-    tool = r"C:\Program Files\7-Zip\7zG.exe"
-    downloads = pathlib.Path("D:/downloads")
-    downloads.mkdir()
-    name = "qemu-w64-setup-20261218"
-    shutil.copy(name + ".exe", str(downloads))
-    goal = pathlib.Path("D:/guide/qemu")
-    goal.parent.mkdir()
-    # What the menu of the Explorer starts for "Extract files...".
-    process = subprocess.Popen('"%s" x "-oD:\\downloads\\%s\\" -ad -- "D:\\downloads\\%s.exe"' % (tool, name, name))
-    time.sleep(5)
-    say("  windows:", windows())
-    screen("guide-7zip-dialog")
-    # The person writes the folder and presses OK.
-    subprocess.run(["powershell", "-NoProfile", "-Command",
-                    "Add-Type -A System.Windows.Forms; (New-Object -ComObject WScript.Shell).AppActivate(%d) | Out-Null; Start-Sleep 1; "
-                    "[Windows.Forms.SendKeys]::SendWait('^a'); [Windows.Forms.SendKeys]::SendWait('D:\\guide\\qemu'); Start-Sleep 1" % process.pid])
-    screen("guide-7zip-dialog-filled")
-    subprocess.run(["powershell", "-NoProfile", "-Command", "Add-Type -A System.Windows.Forms; [Windows.Forms.SendKeys]::SendWait('{ENTER}')"])
-    try:
-        process.wait(150)
-    except subprocess.TimeoutExpired:
-        screen("guide-7zip-stuck")
-        process.kill()
-    say("  in D:\\guide\\qemu:", sorted(path.name for path in goal.glob("*"))[:8] if goal.exists() else "nothing")
-    for part in ("disk.qcow2", "vmlinuz", "initrd.img"):
-        os.link(str(source / part), str(goal.parent / part))
-    shutil.copy(str(source / "start.cmd"), str(goal.parent))
-    attempt(goal.parent, 4450)
+class Mode(ctypes.Structure):
+    _fields_ = [("name", ctypes.c_wchar * 32), ("versions", wintypes.WORD * 2), ("size", wintypes.WORD), ("extra", wintypes.WORD), ("fields", wintypes.DWORD),
+                ("union", ctypes.c_byte * 16), ("shorts", ctypes.c_short * 5), ("form", ctypes.c_wchar * 32), ("pixels", wintypes.WORD), ("bits", wintypes.DWORD),
+                ("width", wintypes.DWORD), ("height", wintypes.DWORD), ("rest", wintypes.DWORD * 10)]
 
 
-@case("sizes")
-def sizes():
-    for part in ("disk.qcow2", "vmlinuz", "initrd.img", "start.cmd"):
-        say("  %s = %.0f MB" % (part, (source / part).stat().st_size / 1e6))
-    say("  qemu = %.0f MB" % (sum(path.stat().st_size for path in (source / "qemu").rglob("*") if path.is_file()) / 1e6))
+def larger_screen():
+    mode, best, number = Mode(), None, 0
+    mode.size = ctypes.sizeof(Mode)
+    while ctypes.windll.user32.EnumDisplaySettingsW(None, number, ctypes.byref(mode)):
+        if (mode.width, mode.height) in ((1920, 1080), (1600, 1200), (1920, 1200)):
+            best = (mode.width, mode.height)
+        number += 1
+    if best:
+        mode.width, mode.height, mode.fields = best[0], best[1], 0x180000
+        say("screen of the PC:", best, "answer", ctypes.windll.user32.ChangeDisplaySettingsW(ctypes.byref(mode), 0))
+    else:
+        say("screen of the PC: no larger one,", number, "modes")
 
 
-@case("no right to write in the folder")
-def rights():
-    import getpass
-    for port, made_before in ((4451, False), (4452, True)):
-        folder = fresh("rights-%s" % made_before)
-        if made_before:
-            (folder / "programs").mkdir()
-            (folder / "temporary").mkdir()
-        subprocess.run(["icacls", str(folder), "/deny", getpass.getuser() + ":(OI)(CI)(WD,AD,WEA,WA)"], check=True, stdout=subprocess.DEVNULL)
-        say("  folders made before:", made_before)
-        attempt(folder, port)
-        subprocess.run(["icacls", str(folder), "/remove:d", getpass.getuser()], stdout=subprocess.DEVNULL)
+larger_screen()
 
 
-@case("many and large files")
-def many():
-    port = 4460
-    for count in (100, 200, 250, 400, 1000):
-        folder = fresh("many-%d" % count)
-        (folder / "programs").mkdir()
-        for n in range(count):
-            (folder / "programs" / ("My program %d.exe" % n)).write_bytes(b"MZ")
-        say("  %d small files" % count)
-        port += 1
-        attempt(folder, port)
-    for megabytes in ((450,), (510,), (600,), (300, 300), (2500,)):
-        folder = fresh("large-" + "-".join(map(str, megabytes)))
-        (folder / "programs").mkdir()
-        for n, size in enumerate(megabytes):
-            with open(str(folder / "programs" / ("game%d.exe" % n)), "wb") as file:
-                file.truncate(size * 1000000)
-        say("  files of", megabytes, "MB")
-        port += 1
-        attempt(folder, port, 40)
+@case("very large, and many files in a subfolder")
+def large():
+    folder = fresh("large")
+    (folder / "programs").mkdir()
+    with open(str(folder / "programs" / "game.exe"), "wb") as file:
+        file.truncate(2500000000)
+    attempt(folder, 4500, 60)
+    folder = fresh("deep")
+    (folder / "programs" / "Game").mkdir(parents=True)
+    for n in range(400):
+        (folder / "programs" / "Game" / ("My file %d.dat" % n)).write_bytes(b"MZ")
+    say("  400 files in one subfolder")
+    attempt(folder, 4501)
 
 
 @case("as a person sees it: the window, names with foreign letters, folders, then closed with its X")
@@ -239,21 +202,36 @@ def person():
     if not run.machine:
         say("   ", run.text())
         return
-    picture = ready(run.machine, "person-desktop")
+    # The size of the screen is what we want to know, so nothing here expects one.
+    time.sleep(45)
+    for n in range(100):
+        picture = run.machine.picture(out / "person-desktop.png")
+        if t.colours(picture, (26, 4, 74, 52)) > 1 and picture.getpixel((3, picture.height - 3)) == (0x1E, 0x3C, 0x5A):
+            break
+        time.sleep(4)
+    time.sleep(15)
+    picture = run.machine.picture(out / "person-desktop.png")
+    say("  screen of the machine:", picture.size)
     screen("person-pc-desktop")
-    memory = subprocess.run(["powershell", "-NoProfile", "-Command", "(Get-Process qemu-system-x86_64).PeakWorkingSet64 / 1MB"], stdout=subprocess.PIPE).stdout.decode().strip()
-    say("  memory of QEMU in MB:", memory)
-    if picture:
-        # Every icon after the first column, one after the other, and Clock/clock, which are 2nd and 3rd.
-        places = [(0, 1), (0, 2)] + [(1, row) for row in range(7)] + [(2, row) for row in range(6)]
-        for column, row in places:
-            if t.colours(t.icon(picture, column, row), (0, 0, 48, 48)) < 2:
-                continue
-            run.machine.double_click(50 + 100 * column, 30 + 104 * row)
-            time.sleep(14)
-            run.machine.picture(out / ("person-icon-%d-%d.png" % (column, row)))
-            keys(run.machine, "alt", "f4")
-            time.sleep(4)
+    order = ["a very long", "broken", "Clock example", "own clock", "crash", "Editor", "Game", "GER~1", "hang", "MBE~1", "Minesweeper", "My game", "normal",
+             "Notepad link", "PC link", "readme", "UPPER"]
+    rows = (picture.height - 40) // 104
+    t.WIDTH, t.HEIGHT = picture.size
+    for index in (0, 2, 3, 6, 7, 9, 11, 13, 14, 15, 16):
+        run.machine.double_click(50 + 100 * (index // rows), 30 + 104 * (index % rows))
+        time.sleep(15)
+        run.machine.picture(out / ("person-icon-%02d-%s.png" % (index, order[index].replace(" ", "-").replace("~", ""))))
+        keys(run.machine, "alt", "f4")
+        time.sleep(4)
+    for window, _ in windows("QEMU"):
+        ctypes.windll.user32.ShowWindow(window, 3)
+    time.sleep(15)
+    say("  after maximising the window:", run.machine.picture(out / "person-maximised.png").size)
+    screen("person-pc-maximised")
+    for window, _ in windows("QEMU"):
+        ctypes.windll.user32.ShowWindow(window, 9)
+    time.sleep(10)
+    say("  and back:", run.machine.picture(out / "person-back.png").size)
     screen("person-pc-used")
     qemu = [pair for pair in windows("QEMU")]
     say("  closing:", qemu)
@@ -267,37 +245,3 @@ def person():
     say("  ended with", run.process.returncode, "- it said:", run.text())
     say("  temporary afterwards:", [(path.name, path.stat().st_size) for path in (folder / "temporary").iterdir()])
     say("  new on drive C:", sorted(temp_files() - before))
-
-
-@case("started twice at once, then the first one is used")
-def twice():
-    folder = fresh("twice")
-    first = Run(folder, 4480)
-    second = Run(folder, 4481, seconds_to_connect=30)
-    say("  first:", bool(first.machine), " second:", bool(second.machine))
-    say("  the second says:", second.text())
-    done = []
-    threads = [threading.Thread(target=lambda r=run, n=name: done.append((n, bool(ready(r.machine, n, 700)))))
-               for run, name in ((first, "twice-first"), (second, "twice-second")) if run.machine]
-    [thread.start() for thread in threads]
-    [thread.join() for thread in threads]
-    say("  desktops:", done)
-    say("  temporary:", [path.name for path in (folder / "temporary").iterdir()])
-    say("  ends:", second.end(), first.end())
-    say("  the first says:", first.text())
-
-
-@case("the console window is closed with its X instead of the window of the demo")
-def console():
-    folder = fresh("console")
-    run = Run(folder, 4490)
-    time.sleep(5)
-    subprocess.run(["taskkill", "/f", "/t", "/pid", str(run.process.pid)], stdout=subprocess.DEVNULL)
-    time.sleep(2)
-    say("  left in temporary:", [(path.name, path.stat().st_size) for path in (folder / "temporary").iterdir()])
-
-
-@case("the demo's disk has not changed")
-def same():
-    import hashlib
-    say(" ", hashlib.sha256((source / "disk.qcow2").read_bytes()).hexdigest() == os.environ["DISK_BEFORE"])

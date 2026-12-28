@@ -1,0 +1,74 @@
+until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
+run cp /run/job/files/*.sh /usr/local/bin/; chmod 755 /usr/local/bin/*.sh; pgrep -f 'desktop[.]exe' > /run/desktop; true
+wait 2
+run echo '=== two editors: alt+tab must not open menus; expect only the typed words'; true
+run only.sh editor one; true
+wait 3
+double-click 50 52
+wait 4
+run DISPLAY=:0 xdotool windowmove --sync $(DISPLAY=:0 xdotool getactivewindow) 500 40; true
+wait 1
+double-click 50 52
+wait 4
+run DISPLAY=:0 xdotool windowmove --sync $(DISPLAY=:0 xdotool getactivewindow) 230 240; true
+wait 1
+type second
+wait 0.5
+keys alt+tab
+wait 1
+type feed
+wait 1
+run state.sh
+picture menu-1
+keys alt+tab
+wait 1
+type  feed
+wait 1
+run state.sh
+picture menu-2
+keys alt+tab
+wait 1
+type  egg
+wait 1
+run state.sh
+picture menu-3
+run echo '=== a longer press, as a person does'; true
+run env DISPLAY=:0 xdotool keydown alt; sleep 0.4; DISPLAY=:0 xdotool key Tab; sleep 0.5; DISPLAY=:0 xdotool keyup alt; true
+wait 1
+type  feed
+wait 1
+run state.sh
+picture menu-4
+run echo '=== one editor only: alt+tab, then words'; true
+run only.sh editor; true
+wait 3
+double-click 50 52
+wait 4
+keys alt+tab
+wait 1
+type feed
+wait 1
+run state.sh
+picture menu-5
+run echo '=== a click on the desktop, alt+tab back to the only editor, words'; true
+run only.sh editor; true
+wait 3
+double-click 50 52
+wait 4
+click 1200 600
+wait 1
+keys alt+tab
+wait 1
+type feed
+wait 1
+run state.sh
+picture menu-6
+run echo '=== escape while the list is open, then words'; true
+run env DISPLAY=:0 xdotool keydown alt key Tab; sleep 0.4; DISPLAY=:0 xdotool key Escape; sleep 0.3; DISPLAY=:0 xdotool keyup alt; true
+wait 1
+type  feed
+wait 1
+run state.sh
+picture menu-7
+power-button
+off 30
