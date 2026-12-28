@@ -1,0 +1,17 @@
+#!/bin/sh
+# Tells the window manager which window is the desktop. Alt+Tab then leaves it out, and it gets the keyboard
+# as soon as no other window can have it. Wine has no way to say this.
+# It ends when the desktop ends (MAINPID, from systemd), so that a new start never waits for it.
+while kill -0 "$MAINPID" 2> /dev/null; do
+  for window in $(xdotool search --onlyvisible --name '^desktop$' 2> /dev/null); do
+    xprop -id "$window" WM_CLASS 2> /dev/null | grep -q '"desktop.exe"' || continue
+    xprop -id "$window" -f _NET_WM_WINDOW_TYPE 32a -set _NET_WM_WINDOW_TYPE _NET_WM_WINDOW_TYPE_DESKTOP
+    # openbox looks at the type again only when this changes.
+    xprop -id "$window" -f WM_TRANSIENT_FOR 32x -set WM_TRANSIENT_FOR 0
+    xprop -id "$window" -remove WM_TRANSIENT_FOR
+    # It could have been the window of a desktop that has just crashed.
+    sleep 0.5
+    xprop -id "$window" _NET_WM_WINDOW_TYPE 2> /dev/null | grep -q DESKTOP && exit
+  done
+  sleep 0.1
+done

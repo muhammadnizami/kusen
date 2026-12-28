@@ -12,7 +12,7 @@ import subprocess
 import sys
 import time
 
-from PIL import Image
+from PIL import Image, ImageGrab
 
 WIDTH, HEIGHT = 1280, 800
 LONGEST_START = 420  # seconds
@@ -87,7 +87,7 @@ class Demo:
         self.folder, self.out = folder, out
 
     def __enter__(self):
-        surroundings = dict(os.environ, DEMO_DISPLAY="none", DEMO_OPTIONS="-qmp tcp:127.0.0.1:4444,server=on,wait=off")
+        surroundings = dict(os.environ, DEMO_OPTIONS="-qmp tcp:127.0.0.1:4444,server=on,wait=off")
         # Like a double-click in the Explorer.
         self.process = subprocess.Popen('cmd /s /c ""%s""' % (self.folder / "start.cmd"), env=surroundings, stdin=subprocess.DEVNULL)
         self.machine = Machine(4444)
@@ -133,6 +133,9 @@ def main():
         need("only the demo's disk and the folder with programs are connected", set(disks) == {"disk", "programs"})
         need("the folder can only be read", disks["programs"]["ro"])
         need("temporary files are next to the start file", any((folder / "temporary").iterdir()))
+        ImageGrab.grab().save(str(out / "the-pc.png"))
+        second = subprocess.run('cmd /s /c ""%s""' % (folder / "start.cmd"), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, timeout=60)
+        need("a second start says that it is already running", b"already running" in second.stdout)
         # The editor is the fourth in the alphabet. Its large white page is no error message.
         machine.double_click(50, 364)
         demo.wait_for("editor", lambda picture: share(picture, (20, 80, 730, 530), (255, 255, 255)) > 0.95, 180)
