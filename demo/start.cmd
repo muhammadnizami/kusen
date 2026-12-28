@@ -7,7 +7,12 @@ cd /d "%~dp0" || goto place
 if not exist vmlinuz goto unpack
 if not exist disk.qcow2 goto unpack
 set "QEMU=%ProgramFiles%\qemu\qemu-system-x86_64.exe"
-if exist qemu\qemu-system-x86_64.exe set "QEMU=qemu\qemu-system-x86_64.exe"
+set "PARTS="
+rem Without a drive and a folder, because QEMU does not find its own files in folders with foreign letters.
+if exist qemu\qemu-system-x86_64.exe (
+  set "QEMU=qemu\qemu-system-x86_64.exe"
+  set "PARTS=-L qemu\share"
+)
 if not exist "%QEMU%" (
   echo QEMU was not found. Put it into the folder "qemu" next to this file, as the guide says.
   pause
@@ -21,7 +26,7 @@ set "TEMP=temporary"
 if not defined DEMO_ACCEL set "DEMO_ACCEL=tcg,thread=multi"
 if not defined DEMO_DISPLAY set "DEMO_DISPLAY=gtk"
 echo The demo is starting. The desktop appears after about a minute, because everything is calculated in software.
-"%QEMU%" -name "Demo" -machine q35 -accel %DEMO_ACCEL% -cpu max -smp 4 -m 2048 -no-reboot -nic none ^
+"%QEMU%" %PARTS% -name "Demo" -machine q35 -accel %DEMO_ACCEL% -cpu max -smp 4 -m 2048 -no-reboot -nic none ^
   -vga none -device virtio-vga,xres=1280,yres=800 -device virtio-tablet-pci -device virtio-keyboard-pci -display %DEMO_DISPLAY% ^
   -kernel vmlinuz -initrd initrd.img -append "root=/dev/vda rw quiet console=ttyS0" ^
   -drive file=disk.qcow2,format=qcow2,if=none,id=disk,snapshot=on -device virtio-blk-pci,drive=disk ^
