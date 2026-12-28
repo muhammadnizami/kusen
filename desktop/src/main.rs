@@ -281,10 +281,11 @@ fn free_the_mouse() {
 /// Only once each time: something that is no window of Windows may have the keyboard later.
 fn take_the_keyboard(desktop: Handle) {
     unsafe {
-        let nobody = with(|state| state.nobody_active) > 0;
         if program_windows().iter().any(|&window| IsIconic(window) == 0) {
             with(|state| state.window_open = true);
-        } else if nobody && with(|state| std::mem::replace(&mut state.window_open, false)) {
+        } else if GetForegroundWindow() == desktop {
+            with(|state| state.window_open = false);
+        } else if with(|state| state.nobody_active > 0 && std::mem::replace(&mut state.window_open, false)) {
             SetForegroundWindow(desktop);
         }
     }
