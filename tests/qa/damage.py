@@ -4,7 +4,7 @@ import pathlib, random, sys
 random.seed(6)
 source, out = map(pathlib.Path, sys.argv[1:])
 out.mkdir(parents=True, exist_ok=True)
-links = [path.read_bytes() for path in sorted(source.glob("*.lnk"))]
+links = [path.read_bytes() for path in sorted(source.glob("*.lnk")) if path.stat().st_size > 200]
 for part in range(4):
     for n in range(40):
         data = bytearray(random.choice(links))

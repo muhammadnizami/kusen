@@ -1,282 +1,282 @@
 until 60 env DISPLAY=:0 xdotool search --onlyvisible --name '^desktop$'
-run cp /run/job/files/*.sh /usr/local/bin/; chmod 755 /usr/local/bin/*.sh; pgrep -f 'desktop[.]exe' > /run/desktop
+run cp /run/job/files/*.sh /usr/local/bin/; chmod 755 /usr/local/bin/*.sh; pgrep -f 'desktop[.]exe' > /run/desktop; true
 wait 2
-run echo '=== maximise with the button, switch away and back, minimise, alt+tab'
-run only.sh one two
+run echo '=== maximise with the button, switch away and back, minimise, alt+tab'; true
+run only.sh one two; true
 wait 3
 double-click 50 52
-run place.sh one 405 230
-run state.sh
+run place.sh one 405 230; true
+run state.sh; true
 double-click 50 156
-run place.sh two 705 430
+run place.sh two 705 430; true
 wait 1
 click 500 300
 wait 0.5
 click 846 217
 wait 1.5
-run state.sh
+run state.sh; true
 picture max-button
 keys alt+tab
 wait 1
-run state.sh
+run state.sh; true
 picture max-other-in-front
 keys alt+tab
 wait 1
-run state.sh
+run state.sh; true
 click 1219 15
 wait 1
-run state.sh
+run state.sh; true
 picture max-minimised
 keys alt+tab
 wait 1
-run state.sh
+run state.sh; true
 picture max-back-by-tab
 double-click 640 15
 wait 1
-run echo '=== expect 405 230 472 286'
-run state.sh
+run echo '=== expect 405 230 472 286'; true
+run state.sh; true
 picture max-restored
-run echo '=== back with the button as well'
+run echo '=== back with the button as well'; true
 click 846 217
 wait 1
-run state.sh
+run state.sh; true
 click 1241 15
 wait 1
-run state.sh
-run echo '=== two double-clicks quickly'
+run state.sh; true
+run echo '=== two double-clicks quickly'; true
 double-click 640 217
 double-click 640 15
 wait 1
-run state.sh
-run echo '=== keyboard after it'
+run state.sh; true
+run echo '=== keyboard after it'; true
 keys a
 wait 0.5
-run state.sh
-run echo '=== both maximised, alt+tab, both back'
+run state.sh; true
+run echo '=== both maximised, alt+tab, both back'; true
 double-click 640 217
 wait 1
 keys alt+tab
 wait 1
 double-click 900 417
 wait 1
-run state.sh
+run state.sh; true
 keys alt+tab
 wait 1
-run state.sh
+run state.sh; true
 double-click 640 15
 wait 1
-run state.sh
+run state.sh; true
 keys alt+tab
 wait 1
 double-click 640 15
 wait 1
-run state.sh
-run echo '=== the maximised window is closed and started again'
+run state.sh; true
+run echo '=== the maximised window is closed and started again'; true
 double-click 900 417
 wait 1
 click 1263 15
 wait 1
-run state.sh
+run state.sh; true
 double-click 50 156
 wait 3
-run state.sh
-run echo '=== screen grows and shrinks while maximised'
-run only.sh one
+run state.sh; true
+run echo '=== screen grows and shrinks while maximised'; true
+run only.sh one; true
 wait 3
 double-click 50 52
-run place.sh one 405 230
+run place.sh one 405 230; true
 double-click 640 217
 wait 1
-run DISPLAY=:0 xrandr --size 1920x1080
+run DISPLAY=:0 xrandr --size 1920x1080; true
 wait 2
-run state.sh
+run state.sh; true
 picture max-large-screen
-run DISPLAY=:0 xrandr --size 1280x800
+run DISPLAY=:0 xrandr --size 1280x800; true
 wait 2
-run state.sh
+run state.sh; true
 picture max-small-screen
 double-click 640 15
 wait 1
-run state.sh
-run echo '=== drag the title bar of a maximised window'
+run state.sh; true
+run echo '=== drag the title bar of a maximised window'; true
 double-click 640 217
 wait 1
 drag 640 15 640 300
 wait 1
-run state.sh
+run state.sh; true
 picture max-dragged
-run echo '=== a window without a maximise button: double-click must do nothing'
-run only.sh fixed
+run echo '=== a window without a maximise button: double-click must do nothing'; true
+run only.sh fixed; true
 wait 3
 double-click 50 52
-run place.sh fixed 405 230
+run place.sh fixed 405 230; true
 wait 1
-run state.sh
+run state.sh; true
 double-click 600 217
 wait 1.5
-run state.sh
+run state.sh; true
 picture max-fixed
-run echo '=== a hanging window: maximise and back'
-run only.sh hang
+run echo '=== a hanging window: maximise and back'; true
+run only.sh hang; true
 wait 3
 double-click 50 52
-run place.sh hang 405 230
+run place.sh hang 405 230; true
 wait 4
 click 640 400
 wait 7
 click 846 217
 wait 1.5
-run state.sh
+run state.sh; true
 picture max-hang
 double-click 640 15
 wait 1.5
-run state.sh
+run state.sh; true
 picture max-hang-back
-run echo '=== opens maximised: minimise, from the strip, make smaller, maximise, smaller'
-run only.sh whole
+run echo '=== opens maximised: minimise, from the strip, make smaller, maximise, smaller'; true
+run only.sh whole; true
 wait 3
 double-click 50 52
 wait 3
-run state.sh
+run state.sh; true
 click 1219 15
 wait 1
-run state.sh
+run state.sh; true
 click 90 784
 wait 1
-run state.sh
+run state.sh; true
 double-click 640 15
 wait 1
-run state.sh
+run state.sh; true
 picture max-whole-small
-run echo '=== editor maximised and back'
-run only.sh; cp /usr/local/lib/wine/x86_64-windows/notepad.exe /home/user/Desktop/editor.exe; chown user: /home/user/Desktop/*
+run echo '=== editor maximised and back'; true
+run only.sh; cp /usr/local/lib/wine/x86_64-windows/notepad.exe /home/user/Desktop/editor.exe; chown user: /home/user/Desktop/*; true
 wait 3
 double-click 50 52
 wait 4
-run state.sh
+run state.sh; true
 keys alt+tab
 type before
-run id=$(DISPLAY=:0 xdotool getactivewindow); DISPLAY=:0 xdotool windowmove --sync $id 300 100
+run id=$(DISPLAY=:0 xdotool getactivewindow); DISPLAY=:0 xdotool windowmove --sync $id 300 100; true
 wait 1
-run state.sh
+run state.sh; true
 double-click 500 87
 wait 1.5
-run state.sh
+run state.sh; true
 type  after
 wait 1
 picture max-editor
 double-click 640 15
 wait 1
-run state.sh
+run state.sh; true
 picture max-editor-back
-run echo '=== R15 left'
-run only.sh left
+run echo '=== R15 left'; true
+run only.sh left; true
 wait 3
 double-click 50 52
 wait 4
-run state.sh
+run state.sh; true
 picture place-left
-run echo '=== R15 top'
-run only.sh top
+run echo '=== R15 top'; true
+run only.sh top; true
 wait 3
 double-click 50 52
 wait 4
-run state.sh
+run state.sh; true
 picture place-top
-run echo '=== R15 bottom'
-run only.sh bottom
+run echo '=== R15 bottom'; true
+run only.sh bottom; true
 wait 3
 double-click 50 52
 wait 4
-run state.sh
+run state.sh; true
 picture place-bottom
-run echo '=== R15 wide'
-run only.sh wide
+run echo '=== R15 wide'; true
+run only.sh wide; true
 wait 3
 double-click 50 52
 wait 4
-run state.sh
+run state.sh; true
 picture place-wide
-run echo '=== R15 tall'
-run only.sh tall
+run echo '=== R15 tall'; true
+run only.sh tall; true
 wait 3
 double-click 50 52
 wait 4
-run state.sh
+run state.sh; true
 picture place-tall
-run echo '=== R15 edge'
-run only.sh edge
+run echo '=== R15 edge'; true
+run only.sh edge; true
 wait 3
 double-click 50 52
 wait 4
-run state.sh
+run state.sh; true
 picture place-edge
-run echo '=== R15 outside'
-run only.sh outside
+run echo '=== R15 outside'; true
+run only.sh outside; true
 wait 3
 double-click 50 52
 wait 4
-run state.sh
+run state.sh; true
 picture place-outside
-run echo '=== R15 tool'
-run only.sh tool
+run echo '=== R15 tool'; true
+run only.sh tool; true
 wait 3
 double-click 50 52
 wait 4
-run state.sh
+run state.sh; true
 picture place-tool
-run echo '=== R15 hang-outside'
-run only.sh hang-outside
+run echo '=== R15 hang-outside'; true
+run only.sh hang-outside; true
 wait 3
 double-click 50 52
 wait 4
-run state.sh
+run state.sh; true
 picture place-hang-outside
-run echo '=== hang-outside: click at the bottom after it is listed'
+run echo '=== hang-outside: click at the bottom after it is listed'; true
 wait 5
-run state.sh
+run state.sh; true
 click 90 784
 wait 2
-run state.sh
+run state.sh; true
 picture place-hang-outside-clicked
-run echo '=== R15 push a window over each edge by hand'
-run only.sh one
+run echo '=== R15 push a window over each edge by hand'; true
+run only.sh one; true
 wait 3
 double-click 50 52
-run place.sh one 405 230
+run place.sh one 405 230; true
 wait 1
 drag 600 217 1279 300
 wait 1.5
-run state.sh
+run state.sh; true
 picture push-0
-run pkill -f 'Desktop.one[.]exe'
+run pkill -f 'Desktop.one[.]exe'; true
 wait 1.5
 double-click 50 52
-run place.sh one 405 230
+run place.sh one 405 230; true
 wait 1
 drag 600 217 0 300
 wait 1.5
-run state.sh
+run state.sh; true
 picture push-1
-run pkill -f 'Desktop.one[.]exe'
+run pkill -f 'Desktop.one[.]exe'; true
 wait 1.5
 double-click 50 52
-run place.sh one 405 230
+run place.sh one 405 230; true
 wait 1
 drag 600 217 640 799
 wait 1.5
-run state.sh
+run state.sh; true
 picture push-2
-run pkill -f 'Desktop.one[.]exe'
+run pkill -f 'Desktop.one[.]exe'; true
 wait 1.5
 double-click 50 52
-run place.sh one 405 230
+run place.sh one 405 230; true
 wait 1
 drag 600 217 640 0
 wait 1.5
-run state.sh
+run state.sh; true
 picture push-3
-run pkill -f 'Desktop.one[.]exe'
+run pkill -f 'Desktop.one[.]exe'; true
 wait 1.5
 run pgrep -f 'desktop[.]exe' | diff /run/desktop - && echo same desktop
 power-button
