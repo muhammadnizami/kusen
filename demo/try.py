@@ -137,7 +137,7 @@ def main():
         machine.double_click(50, 364)
         demo.wait_for("editor", lambda picture: share(picture, (20, 80, 730, 530), (255, 255, 255)) > 0.95, 180)
         machine.double_click(50, 590)  # on the game's name, because the editor covers its picture
-        demo.wait_for("game", lambda picture: share(picture, (0, 0, WIDTH, HEIGHT), (255, 0, 0)) > 0, 180)  # its red numbers
+        demo.wait_for("game", lambda picture: share(picture, (0, 0, WIDTH, HEIGHT), (255, 255, 0)) > 0, 180)  # its yellow face
         time.sleep(5)
         machine.picture(out / "game.png")
     with Demo(folder, out) as demo:
