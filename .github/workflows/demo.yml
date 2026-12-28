@@ -60,14 +60,17 @@ jobs:
           Invoke-WebRequest "https://qemu.weilnetz.de/w64/2026/$file" -OutFile $file
           if ((Get-FileHash $file).Hash -ne '43314f79211c787b33cbee2647fd7dadeb95d805643c34613279663177a1e64a') { exit 1 }
           7z x $file '-oD:\demo tést & 太 (100%)\qemu' -y | Select-Object -Last 5
+          Get-ChildItem 'D:\demo tést & 太 (100%)\qemu' | Select-Object -First 200 -ExpandProperty Name | Join-String -Separator ' '
+          & 'D:\demo tést & 太 (100%)\qemu\qemu-system-x86_64.exe' --version; "ended with $LASTEXITCODE"
       - run: python -m pip install --quiet pillow
       - name: Start it as it was downloaded, then with a program of the user's own
         run: |
           $demo = 'D:\demo tést & 太 (100%)'
           # Its folder for programs does not exist yet, and has to appear.
           $env:DEMO_DISPLAY = 'none'; $env:DEMO_OPTIONS = '-S -qmp tcp:127.0.0.1:4445,server=on,wait=off'
-          $first = Start-Process "$demo\start.cmd" -PassThru -WindowStyle Hidden
+          $first = Start-Process "$demo\start.cmd" -PassThru -NoNewWindow -RedirectStandardOutput said.txt -RedirectStandardError problems.txt
           Start-Sleep 15
+          Get-Content said.txt, problems.txt
           if (-not (Test-Path "$demo\programs")) { exit 1 }
           if (-not (Get-Process qemu-system-x86_64)) { 'it did not start'; exit 1 }
           Stop-Process -Name qemu-system-x86_64; Start-Sleep 3
